@@ -270,16 +270,23 @@ export default function Dashboard() {
           {/* MAIN AREA */}
           <main className="p-4 sm:p-6">
             {/* Main panel background */}
-            <div className="rounded-xl p-4 sm:p-6" style={{ background: "var(--milkyway)" }}>
+            <div
+              className="relative rounded-xl p-4 sm:p-6 min-h-[calc(100vh-5rem)] sm:min-h-[calc(100vh-6rem)]"
+              style={{ background: "var(--milkyway)" }}
+            >
               {/* Upload Zone */}
               <div
                 className={cls(
-                  "h-full rounded-[28px] border-2 border-dashed",
-                  "grid place-items-center text-center px-4"
+                  "rounded-[32px] border",
+                  "grid place-items-center text-center px-6 sm:px-8",
+                  "shadow-lg transition-all duration-300",
+                  phase === "ready"
+                    ? "min-h-[420px] sm:min-h-[500px]"
+                    : "min-h-[calc(100vh-12rem)] sm:min-h-[calc(100vh-14rem)]"
                 )}
                 style={{
-                  borderColor: "rgba(8,31,92,0.55)",
-                  background: "rgba(255,255,255,0.30)",
+                  borderColor: "rgba(8,31,92,0.08)",
+                  background: "linear-gradient(145deg, var(--meteor), var(--milkyway))",
                 }}
                 onDrop={onDrop}
                 onDragOver={onDragOver}
@@ -315,15 +322,9 @@ export default function Dashboard() {
                   </div>
                 ) : (
                   <div className="max-w-md">
-                    <div
-                      className="mx-auto w-fit px-5 py-3 rounded-xl border"
-                      style={{
-                        background: "var(--venus)",
-                        borderColor: "rgba(8,31,92,0.18)",
-                      }}
-                    >
+                    <div className="mx-auto w-fit px-5 py-3">
                       <div className="flex items-center gap-3">
-                        <span className="text-xl">🎬</span>
+                        <span className="text-5xl">🎬</span>
                         <span className="font-bold" style={{ color: "var(--galaxy)" }}>
                           Import Your Video
                         </span>
