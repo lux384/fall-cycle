@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+/* Color palette (CSS variables) */
+:root{
+  --planetary: #334EAC;
+  --universe:  #7096D1;
+  --milkyway:  #FFF9F0;
+  --venus:     #BAD6EB;
+  --meteor:    #EDF0F5;
+  --galaxy:    #081F5C;
+  --sky:       #D0E3FF;
+}
+
+html, body, #root { height: 100%; }
+body {
+  background: var(--milkyway);
+  color: var(--galaxy);
+}
