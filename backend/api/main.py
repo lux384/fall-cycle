@@ -6,6 +6,7 @@ from typing import Optional
 from fastapi import FastAPI, UploadFile, File, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 import shutil
 
@@ -18,6 +19,7 @@ app = FastAPI(title="Fall-Cycle API")
 # Allow frontend (if served separately)
 app.add_middleware(
     CORSMiddleware,
+    app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads"),
     allow_origins=["*"],  # restrict later if needed
     allow_credentials=True,
     allow_methods=["*"],
