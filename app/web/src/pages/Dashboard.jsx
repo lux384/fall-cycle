@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import VideoPlayer from "../components/VideoPlayer";
 
 function cls(...parts) {
   return parts.filter(Boolean).join(" ");
@@ -9,14 +10,29 @@ export default function Dashboard() {
   const [phase, setPhase] = useState("idle"); // idle | processing | ready
   const videoRef = useRef(null);
 
+  const [videoUrl, setVideoUrl] = useState(null);
+
+  useEffect(() => {
+    if (!file) {
+      setVideoUrl(null);
+      return;
+    }
+
+    const url = URL.createObjectURL(file);
+    setVideoUrl(url);
+
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  useEffect(() => {
+    if (phase === "ready" && videoRef.current) {
+      videoRef.current.load();
+    }
+  }, [phase, videoUrl]);
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   function openSidebar() { setSidebarOpen(true); }
   function closeSidebar() { setSidebarOpen(false); }
-
-  const videoUrl = useMemo(() => {
-    if (!file) return null;
-    return URL.createObjectURL(file);
-  }, [file]);
 
   function cls(...parts) {
     return parts.filter(Boolean).join(" ");
@@ -49,7 +65,6 @@ export default function Dashboard() {
     setPhase("processing");
     setTimeout(() => {
       setPhase("ready");
-      if (videoRef.current) videoRef.current.load();
     }, 1200);
   }
 
@@ -268,21 +283,21 @@ export default function Dashboard() {
           </aside>
 
           {/* MAIN AREA */}
-          <main className="p-4 sm:p-6">
+          <main className="p-3 sm:p-6">
             {/* Main panel background */}
             <div
-              className="relative rounded-xl p-4 sm:p-6 min-h-[calc(100vh-5rem)] sm:min-h-[calc(100vh-6rem)]"
+              className="relative rounded-xl p-3 sm:p-6 min-h-[calc(100vh-5rem)] sm:min-h-[calc(100vh-6rem)]"
               style={{ background: "var(--milkyway)" }}
             >
               {/* Upload Zone */}
               <div
                 className={cls(
                   "rounded-[32px] border",
-                  "grid place-items-center text-center px-6 sm:px-8",
+                  "grid place-items-center text-center px-3 sm:px-8",
                   "shadow-lg transition-all duration-300",
                   phase === "ready"
-                    ? "min-h-[420px] sm:min-h-[500px]"
-                    : "min-h-[calc(100vh-12rem)] sm:min-h-[calc(100vh-14rem)]"
+                    ? "min-h-[280px] sm:min-h-[500px]"
+                    : "min-h-[340px] sm:min-h-[calc(100vh-14rem)]"
                 )}
                 style={{
                   borderColor: "rgba(8,31,92,0.08)",
@@ -292,29 +307,27 @@ export default function Dashboard() {
                 onDragOver={onDragOver}
               >
                 {phase === "ready" ? (
-                  <div className="w-full max-w-3xl">
-                    <video
-                      ref={videoRef}
-                      controls
-                      className="w-full rounded-2xl border"
-                      style={{ borderColor: "rgba(8,31,92,0.18)" }}
-                      src={videoUrl || undefined}
-                    />
-                    <div className="mt-3 flex flex-col sm:flex-row gap-2 sm:items-center sm:justify-between">
-                      <div className="text-xs" style={{ color: "rgba(8,31,92,0.65)" }}>
+                  <div className="playerCard w-full max-w-3xl">
+                    {/* VIDEO FRAME ONLY */}
+                    <div className="playerBox">
+                      <video
+                        ref={videoRef}
+                        controls
+                        src={videoUrl}
+                      />
+                    </div>
+
+                    {/* META ROW OUTSIDE THE FRAME */}
+                    <div className="playerMetaRow">
+                      <div className="loadedText">
                         Loaded: <span className="font-semibold">{file?.name}</span>
                       </div>
+
                       <button
                         type="button"
-                        onClick={() => {
-                          setFile(null);
-                          setPhase("idle");
-                        }}
-                        className="px-4 py-2 rounded-xl text-sm font-semibold border bg-white"
-                        style={{
-                          borderColor: "rgba(8,31,92,0.18)",
-                          color: "var(--galaxy)",
-                        }}
+                        onClick={() => { setFile(null); setPhase("idle"); }}
+                        className="uploadAnotherBtn px-4 py-2 rounded-xl text-sm font-semibold border bg-white"
+                        style={{ borderColor: "rgba(8,31,92,0.18)", color: "var(--galaxy)" }}
                       >
                         Upload Another
                       </button>
@@ -379,8 +392,8 @@ export default function Dashboard() {
                 )}
               </div>
 
-              {/* Process button like your mock: bottom-right */}
-              <div className="absolute bottom-5 right-5">
+              {/* Process button: close on mobile, floating on desktop */}
+              <div className="mt-4 flex justify-end lg:absolute lg:bottom-5 lg:right-5 lg:mt-0">
                 <button
                   type="button"
                   onClick={onProcess}
@@ -389,10 +402,7 @@ export default function Dashboard() {
                     "px-6 py-3 rounded-full font-extrabold text-sm sm:text-base shadow-sm transition",
                     phase === "processing" ? "opacity-80" : "hover:opacity-95"
                   )}
-                  style={{
-                    background: "var(--planetary)",
-                    color: "white",
-                  }}
+                  style={{ background: "var(--planetary)", color: "white" }}
                 >
                   {phase === "processing" ? "Processing..." : "Process Video"}
                 </button>

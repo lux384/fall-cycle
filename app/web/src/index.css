@@ -16,3 +16,47 @@ body {
   background: var(--milkyway);
   color: var(--galaxy);
 }
+
+.playerCard {
+  width: 80%;
+}
+
+.playerBox {
+  width: 100%;
+  aspect-ratio: 16 / 9;   /* stable size */
+  background: #000;
+  border-radius: 16px;
+  overflow: hidden;       /* HARD CLIP: prevents overlap */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.playerBox video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;    /* no cropping */
+  display: block;
+}
+
+.playerMetaRow {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.loadedText {
+  font-size: 14px;
+  opacity: 0.9;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uploadAnotherBtn {
+  flex-shrink: 0;
+}
