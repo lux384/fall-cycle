@@ -1,12 +1,15 @@
-import { useRef, useState, useCallback } from 'react'
+﻿import { useCallback, useRef, useState } from 'react'
+import ProcessingOverlay from './ProcessingOverlay'
 
 const ACCEPTED_TYPES = ['video/mp4', 'video/avi', 'video/quicktime', 'video/webm', 'video/x-msvideo']
 const ACCEPTED_EXT = '.mp4,.avi,.mov,.webm'
 
-export default function UploadSection({ videoFile, videoUrl, onFileSelect, onProcess }) {
+export default function UploadPanel({ preview, onFileSelected, onProcess, isProcessing = false, processingStep = 0 }) {
   const inputRef = useRef(null)
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState('')
+
+  const hasPreview = Boolean(preview?.file && preview?.src)
 
   const validate = (file) => {
     if (!file) return false
@@ -19,48 +22,51 @@ export default function UploadSection({ videoFile, videoUrl, onFileSelect, onPro
   }
 
   const handleFile = (file) => {
-    if (validate(file)) onFileSelect(file)
+    if (validate(file)) onFileSelected(file)
   }
 
-  const onDrop = useCallback((e) => {
-    e.preventDefault()
+  const onDrop = useCallback((event) => {
+    event.preventDefault()
     setDragging(false)
-    const file = e.dataTransfer.files?.[0]
+    const file = event.dataTransfer.files?.[0]
     if (file) handleFile(file)
   }, [])
 
-  const onDragOver = (e) => { e.preventDefault(); setDragging(true) }
+  const onDragOver = (event) => {
+    event.preventDefault()
+    setDragging(true)
+  }
+
   const onDragLeave = () => setDragging(false)
 
   return (
-    <section className="rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-5 animate-fade-in h-full flex flex-col">
-      <h2 className="font-display font-bold text-galaxy text-lg mb-0.5">Analyze your Fall</h2>
-      <hr className="my-2 sm:my-3 border-planetary/50"/>
+    <section className="rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-5 h-full flex flex-col bg-milkyway">
+      <h2 className="font-display font-bold text-galaxy text-lg mb-1">Analyze your Fall</h2>
+      <hr className="my-2 sm:my-3 border-planetary/50" />
 
-      {/* Drop Zone */}
       <div
-        className={`relative rounded-xl border-2 border-dashed transition-all cursor-pointer
+        className={`relative rounded-xl border-2 border-dashed transition-all ${isProcessing ? 'cursor-default' : 'cursor-pointer'}
           ${dragging ? 'dropzone-active border-planetary bg-sky' : 'border-venus/60 bg-meteor/50 hover:border-planetary/60 hover:bg-sky/30'}
-          ${videoFile ? 'p-3' : 'p-8'}
-          flex-1 flex items-center justify-center
-        `}
-        onDrop={onDrop}
-        onDragOver={onDragOver}
-        onDragLeave={onDragLeave}
-        onClick={() => inputRef.current?.click()}
+          ${hasPreview ? 'p-3' : 'p-6 sm:p-8'}
+          flex-1 flex items-center justify-center overflow-hidden`}
+        onDrop={isProcessing ? undefined : onDrop}
+        onDragOver={isProcessing ? undefined : onDragOver}
+        onDragLeave={isProcessing ? undefined : onDragLeave}
+        onClick={isProcessing ? undefined : () => inputRef.current?.click()}
       >
         <input
           ref={inputRef}
           type="file"
           accept={ACCEPTED_EXT}
           className="hidden"
-          onChange={(e) => handleFile(e.target.files?.[0])}
+          onChange={(event) => handleFile(event.target.files?.[0])}
+          disabled={isProcessing}
         />
 
-        {videoFile && videoUrl ? (
+        {hasPreview ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-3">
             <video
-              src={videoUrl}
+              src={preview.src}
               className="h-[1in] sm:h-[1.25in] w-auto max-w-full object-contain rounded-lg border border-venus/60 bg-sky/20"
               controls={false}
               muted
@@ -71,12 +77,16 @@ export default function UploadSection({ videoFile, videoUrl, onFileSelect, onPro
                 <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm3 2h6v4H7V5zm8 8v2h1v-2h-1zm-2-8h2v2h-2V5zm2 4h-2v2h2V9zm-4-4h2v2h-2V5zm0 4h2v2h-2V9zm-2-4h2v2h-2V5zm0 4h2v2h-2V9zm-4 4v2h8v-2H7zm-2-4H3v2h2v-2zm0-2H3V7h2v2zm0-4H3V5h2v2z" clipRule="evenodd" />
               </svg>
               <span className="text-xs font-body font-medium text-planetary truncate max-w-xs">
-                {videoFile.name}
+                {preview.file.name}
               </span>
               <button
-                onClick={(e) => { e.stopPropagation(); onFileSelect(null) }}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onFileSelected(null)
+                }}
                 className="ml-1 text-universe hover:text-galaxy transition-colors text-base leading-none"
                 aria-label="Remove file"
+                disabled={isProcessing}
               >
                 &times;
               </button>
@@ -96,29 +106,26 @@ export default function UploadSection({ videoFile, videoUrl, onFileSelect, onPro
             <p className="text-xs text-universe/50 font-body">Supported formats: MP4, AVI, MOV, WEBM</p>
           </div>
         )}
+
+        {isProcessing && <ProcessingOverlay step={processingStep} />}
       </div>
 
-      {error && (
-        <p className="text-xs text-red-500 mt-2 font-body">{error}</p>
-      )}
+      {error && <p className="text-xs text-red-500 mt-2 font-body">{error}</p>}
 
-      {/* Process Button */}
       <div className="flex justify-end mt-4">
         <button
           onClick={onProcess}
-          disabled={!videoFile}
+          disabled={!hasPreview || isProcessing}
           className={`px-6 py-2.5 rounded-full font-display font-semibold text-sm transition-all
-            ${videoFile
+            ${hasPreview && !isProcessing
               ? 'bg-planetary text-white hover:bg-galaxy shadow-md shadow-planetary/30 hover:shadow-galaxy/30 active:scale-95'
-              : 'bg-meteor text-universe/50 cursor-not-allowed'
-            }
+              : 'bg-meteor text-universe/50 cursor-not-allowed'}
           `}
         >
-          Process Video
+          {isProcessing ? 'Processing...' : 'Process Video'}
         </button>
       </div>
     </section>
   )
 }
-
 

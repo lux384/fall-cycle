@@ -1,4 +1,4 @@
-import { PHASES } from '../mockData'
+﻿import { STAGE_CONFIG, STAGE_ORDER } from '../stageConfig'
 
 export default function PhaseToggleBar({ activePhase, onPhaseSelect, showAll = true }) {
   return (
@@ -15,23 +15,27 @@ export default function PhaseToggleBar({ activePhase, onPhaseSelect, showAll = t
           All
         </button>
       )}
-      {PHASES.map((phase) => (
-        <button
-          key={phase.id}
-          onClick={() => onPhaseSelect(phase.id)}
-          className={`px-2.5 py-1 rounded-lg border text-xs font-display font-semibold transition-all
-            ${activePhase === phase.id
-              ? 'border-planetary'
-              : 'bg-white/80 text-universe border-planetary/40 hover:text-galaxy hover:border-planetary'}
-          `}
-          style={activePhase === phase.id ? {
-            backgroundColor: phase.color,
-            color: '#FFF9F0',
-          } : {}}
-        >
-          {phase.id}
-        </button>
-      ))}
+
+      {STAGE_ORDER.map((key) => {
+        const stage = STAGE_CONFIG[key]
+        const isActive = activePhase === key
+
+        return (
+          <button
+            key={key}
+            onClick={() => onPhaseSelect(key)}
+            className={`px-2.5 py-1 rounded-lg border text-xs font-display font-semibold transition-all
+              ${isActive
+                ? 'border-planetary'
+                : 'bg-white/80 text-universe border-planetary/40 hover:text-galaxy hover:border-planetary'}
+            `}
+            style={isActive ? { backgroundColor: stage.color, color: '#FFF9F0' } : {}}
+          >
+            {key}
+          </button>
+        )
+      })}
     </div>
   )
 }
+
