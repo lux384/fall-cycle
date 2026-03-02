@@ -1,0 +1,124 @@
+import { useRef, useState, useCallback } from 'react'
+
+const ACCEPTED_TYPES = ['video/mp4', 'video/avi', 'video/quicktime', 'video/webm', 'video/x-msvideo']
+const ACCEPTED_EXT = '.mp4,.avi,.mov,.webm'
+
+export default function UploadSection({ videoFile, videoUrl, onFileSelect, onProcess }) {
+  const inputRef = useRef(null)
+  const [dragging, setDragging] = useState(false)
+  const [error, setError] = useState('')
+
+  const validate = (file) => {
+    if (!file) return false
+    if (ACCEPTED_TYPES.includes(file.type) || /\.(mp4|avi|mov|webm)$/i.test(file.name)) {
+      setError('')
+      return true
+    }
+    setError('Unsupported format. Please upload MP4, AVI, MOV, or WEBM.')
+    return false
+  }
+
+  const handleFile = (file) => {
+    if (validate(file)) onFileSelect(file)
+  }
+
+  const onDrop = useCallback((e) => {
+    e.preventDefault()
+    setDragging(false)
+    const file = e.dataTransfer.files?.[0]
+    if (file) handleFile(file)
+  }, [])
+
+  const onDragOver = (e) => { e.preventDefault(); setDragging(true) }
+  const onDragLeave = () => setDragging(false)
+
+  return (
+    <section className="rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-5 animate-fade-in h-full flex flex-col">
+      <h2 className="font-display font-bold text-galaxy text-lg mb-0.5">Analyze your Fall</h2>
+      <hr className="my-2 sm:my-3 border-planetary/50"/>
+
+      {/* Drop Zone */}
+      <div
+        className={`relative rounded-xl border-2 border-dashed transition-all cursor-pointer
+          ${dragging ? 'dropzone-active border-planetary bg-sky' : 'border-venus/60 bg-meteor/50 hover:border-planetary/60 hover:bg-sky/30'}
+          ${videoFile ? 'p-3' : 'p-8'}
+          flex-1 flex items-center justify-center
+        `}
+        onDrop={onDrop}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onClick={() => inputRef.current?.click()}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          accept={ACCEPTED_EXT}
+          className="hidden"
+          onChange={(e) => handleFile(e.target.files?.[0])}
+        />
+
+        {videoFile && videoUrl ? (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-3">
+            <video
+              src={videoUrl}
+              className="h-[1in] sm:h-[1.25in] w-auto max-w-full object-contain rounded-lg border border-venus/60 bg-sky/20"
+              controls={false}
+              muted
+              playsInline
+            />
+            <div className="flex items-center gap-2 bg-sky rounded-full px-3 py-1">
+              <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-planetary flex-shrink-0">
+                <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm3 2h6v4H7V5zm8 8v2h1v-2h-1zm-2-8h2v2h-2V5zm2 4h-2v2h2V9zm-4-4h2v2h-2V5zm0 4h2v2h-2V9zm-2-4h2v2h-2V5zm0 4h2v2h-2V9zm-4 4v2h8v-2H7zm-2-4H3v2h2v-2zm0-2H3V7h2v2zm0-4H3V5h2v2z" clipRule="evenodd" />
+              </svg>
+              <span className="text-xs font-body font-medium text-planetary truncate max-w-xs">
+                {videoFile.name}
+              </span>
+              <button
+                onClick={(e) => { e.stopPropagation(); onFileSelect(null) }}
+                className="ml-1 text-universe hover:text-galaxy transition-colors text-base leading-none"
+                aria-label="Remove file"
+              >
+                &times;
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-3 pointer-events-none">
+            <div className="w-12 h-12 rounded-full bg-sky flex items-center justify-center">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-6 h-6 text-planetary">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+              </svg>
+            </div>
+            <div className="text-center">
+              <p className="font-display font-semibold text-galaxy text-sm">Drop your video here</p>
+              <p className="text-xs text-universe/70 mt-0.5">or click to browse</p>
+            </div>
+            <p className="text-xs text-universe/50 font-body">Supported formats: MP4, AVI, MOV, WEBM</p>
+          </div>
+        )}
+      </div>
+
+      {error && (
+        <p className="text-xs text-red-500 mt-2 font-body">{error}</p>
+      )}
+
+      {/* Process Button */}
+      <div className="flex justify-end mt-4">
+        <button
+          onClick={onProcess}
+          disabled={!videoFile}
+          className={`px-6 py-2.5 rounded-full font-display font-semibold text-sm transition-all
+            ${videoFile
+              ? 'bg-planetary text-white hover:bg-galaxy shadow-md shadow-planetary/30 hover:shadow-galaxy/30 active:scale-95'
+              : 'bg-meteor text-universe/50 cursor-not-allowed'
+            }
+          `}
+        >
+          Process Video
+        </button>
+      </div>
+    </section>
+  )
+}
+
+

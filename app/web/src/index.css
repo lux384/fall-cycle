@@ -1,62 +1,118 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-/* Color palette (CSS variables) */
-:root{
+:root {
   --planetary: #334EAC;
-  --universe:  #7096D1;
-  --milkyway:  #FFF9F0;
-  --venus:     #BAD6EB;
-  --meteor:    #EDF0F5;
-  --galaxy:    #081F5C;
-  --sky:       #D0E3FF;
+  --universe: #7096D1;
+  --milkyway: #FFF9F0;
+  --venus: #BAD6EB;
+  --meteor: #EDF0F5;
+  --galaxy: #081F5C;
+  --sky: #D0E3FF;
 }
 
-html, body, #root { height: 100%; }
+* {
+  box-sizing: border-box;
+}
+
 body {
-  background: var(--milkyway);
+  font-family: 'Poppins', sans-serif;
+  background-color: var(--milkyway);
   color: var(--galaxy);
+  margin: 0;
+  padding: 0;
 }
 
-.playerCard {
-  width: 80%;
+h1, h2, h3, h4, h5 {
+  font-family: 'Poppins', sans-serif;
 }
 
-.playerBox {
-  width: 100%;
-  aspect-ratio: 16 / 9;   /* stable size */
-  background: #000;
-  border-radius: 16px;
-  overflow: hidden;       /* HARD CLIP: prevents overlap */
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--meteor);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--universe);
+  border-radius: 3px;
 }
 
-.playerBox video {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;    /* no cropping */
-  display: block;
+/* Animations */
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 
-.playerMetaRow {
-  margin-top: 12px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-.loadedText {
-  font-size: 14px;
-  opacity: 0.9;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-12px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
-.uploadAnotherBtn {
-  flex-shrink: 0;
+@keyframes pulse-ring {
+  0% { transform: scale(0.95); opacity: 0.7; }
+  50% { transform: scale(1.05); opacity: 0.3; }
+  100% { transform: scale(0.95); opacity: 0.7; }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.4s ease forwards;
+}
+
+.animate-slide-down {
+  animation: slideDown 0.3s ease forwards;
+}
+
+.spinner {
+  animation: spin 0.9s linear infinite;
+}
+
+.pulse-ring {
+  animation: pulse-ring 1.8s ease-in-out infinite;
+}
+
+/* Phase badge colors */
+.badge-normal {
+  background-color: #6ECC8E;
+}
+.badge-prefall {
+  background-color: #F9B94E;
+}
+.badge-fall {
+  background-color: #EF5A5A;
+}
+.badge-postfall {
+  background-color: #A78BFA;
+}
+
+/* Phase card border accents */
+.card-normal { border-left: 4px solid #6ECC8E; }
+.card-prefall { border-left: 4px solid #F9B94E; }
+.card-fall { border-left: 4px solid #EF5A5A; }
+.card-postfall { border-left: 4px solid #A78BFA; }
+
+/* Toggle active states */
+.toggle-normal-active { background-color: #6ECC8E; color: #0d4a24; }
+.toggle-prefall-active { background-color: #F9B94E; color: #5a3500; }
+.toggle-fall-active { background-color: #EF5A5A; color: #5a0000; }
+.toggle-postfall-active { background-color: #A78BFA; color: #2e0064; }
+.toggle-all-active { background-color: var(--planetary); color: white; }
+.toggle-inactive { background-color: var(--meteor); color: #aab0c0; }
+
+/* Drop zone hover */
+.dropzone-active {
+  border-color: var(--planetary) !important;
+  background-color: var(--sky) !important;
+}
+
+/* About overlay */
+.about-overlay {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
 }
