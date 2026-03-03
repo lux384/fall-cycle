@@ -4,7 +4,7 @@ import InstabilityMeter from './InstabilityMeter'
 import PhaseToggleBar from './PhaseToggleBar'
 import SegmentedTimeline from './SegmentedTimeline'
 import VideoStageOverlay from './VideoStageOverlay'
-import { getInstabilityAtTime, getStageByTime } from '../stageConfig'
+import { getInstabilityAtTime, getStageByTime, STAGE_CONFIG, STAGE_ORDER } from '../stageConfig'
 
 const GRAPHS = [
   { id: 'gradient-mag', title: 'Gradient Magnitude', dataKey: 'gradientMag', unit: '', color: '#334EAC' },
@@ -38,7 +38,7 @@ export default function ResultsView({
     <>
       <section className="lg:col-span-1 rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-4 sm:p-5 bg-milkyway">
         <div className="flex items-center justify-between gap-3 mb-3">
-          <h2 className="font-display font-bold text-galaxy text-lg">Analyze your Fall</h2>
+          <h2 className="font-display font-bold text-galaxy text-lg">Fall Review</h2>
           <button
             onClick={onReset}
             className="text-xs text-universe hover:text-planetary font-body transition-colors flex items-center gap-1"
@@ -85,17 +85,28 @@ export default function ResultsView({
       </section>
 
       <section className="lg:col-span-2 rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-4 sm:p-5 bg-milkyway">
-        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h2 className="font-display font-bold text-galaxy text-lg">Graphs</h2>
-          <div className="flex items-center gap-2 rounded-xl border border-planetary/40 bg-meteor/70 p-1.5">
+        <h2 className="font-display font-bold text-galaxy text-lg mb-3">Graphs</h2>
+        <hr className="my-2 sm:my-3 border-planetary/50" />
+
+        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-meteor/50 px-3 py-2 border border-planetary/25">
+            {STAGE_ORDER.map((key) => (
+              <div key={key} className="flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: STAGE_CONFIG[key].color }} />
+                <span className="text-xs text-universe/80 font-body">{STAGE_CONFIG[key].label}</span>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2 rounded-xl border border-planetary/40 bg-meteor/70 p-1.5 sm:ml-auto">
             <span className="px-1 text-xs font-display font-semibold text-galaxy/80">Filter</span>
             <PhaseToggleBar activePhase={chartsPhase} onPhaseSelect={setChartsPhase} showAll={true} />
           </div>
         </div>
-        <hr className="my-2 sm:my-3 border-planetary/50" />
+
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
           {GRAPHS.map((graph) => (
-            <div key={graph.id}>
+            <div key={graph.id} className="h-full">
               <FallChart
                 title={graph.title}
                 dataKey={graph.dataKey}
@@ -111,4 +122,3 @@ export default function ResultsView({
     </>
   )
 }
-

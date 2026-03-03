@@ -40,19 +40,19 @@ export default function UploadPanel({ preview, onFileSelected, onProcess, isProc
   const onDragLeave = () => setDragging(false)
 
   return (
-    <section className="rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-5 h-full flex flex-col bg-milkyway">
-      <h2 className="font-display font-bold text-galaxy text-lg mb-1">Analyze your Fall</h2>
-      <hr className="my-2 sm:my-3 border-planetary/50" />
-
+    <section className="rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-3 sm:p-4 h-full bg-milkyway grid grid-rows-[auto_auto_1fr_auto] gap-3">
+      <h2 className="font-display font-extrabold text-planetary text-lg sm:text-xl">Analyze your Fall</h2>
+      <hr className="border-planetary/50" />
+    
       <div
-        className={`relative rounded-xl border-2 border-dashed transition-all ${isProcessing ? 'cursor-default' : 'cursor-pointer'}
-          ${dragging ? 'dropzone-active border-planetary bg-sky' : 'border-venus/60 bg-meteor/50 hover:border-planetary/60 hover:bg-sky/30'}
-          ${hasPreview ? 'p-3' : 'p-6 sm:p-8'}
-          flex-1 flex items-center justify-center overflow-hidden`}
-        onDrop={isProcessing ? undefined : onDrop}
-        onDragOver={isProcessing ? undefined : onDragOver}
-        onDragLeave={isProcessing ? undefined : onDragLeave}
-        onClick={isProcessing ? undefined : () => inputRef.current?.click()}
+      className={`relative rounded-xl border-2 border-dashed transition-all ${isProcessing ? 'cursor-default' : 'cursor-pointer'}
+        ${dragging ? 'dropzone-active border-planetary bg-sky' : 'border-venus/60 bg-meteor/50 hover:border-planetary/60 hover:bg-sky/30'}
+        ${isProcessing ? 'p-0' : hasPreview ? 'p-3' : 'p-6 sm:p-8'}
+        h-full flex items-center justify-center overflow-hidden`}
+      onDrop={isProcessing ? undefined : onDrop}
+      onDragOver={isProcessing ? undefined : onDragOver}
+      onDragLeave={isProcessing ? undefined : onDragLeave}
+      onClick={isProcessing ? undefined : () => inputRef.current?.click()}
       >
         <input
           ref={inputRef}
@@ -63,7 +63,17 @@ export default function UploadPanel({ preview, onFileSelected, onProcess, isProc
           disabled={isProcessing}
         />
 
-        {hasPreview ? (
+        {hasPreview && isProcessing ? (
+          <div className="absolute inset-0">
+            <video
+              src={preview.src}
+              className="w-full h-full object-cover"
+              controls={false}
+              muted
+              playsInline
+            />
+          </div>
+        ) : hasPreview ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-3">
             <video
               src={preview.src}
@@ -110,22 +120,27 @@ export default function UploadPanel({ preview, onFileSelected, onProcess, isProc
         {isProcessing && <ProcessingOverlay step={processingStep} />}
       </div>
 
-      {error && <p className="text-xs text-red-500 mt-2 font-body">{error}</p>}
+      <div className="flex items-center gap-3">
+        {error && (
+          <p className="text-xs text-red-500 font-body">
+            {error}
+          </p>
+        )}
 
-      <div className="flex justify-end mt-4">
-        <button
-          onClick={onProcess}
-          disabled={!hasPreview || isProcessing}
-          className={`px-6 py-2.5 rounded-full font-display font-semibold text-sm transition-all
-            ${hasPreview && !isProcessing
-              ? 'bg-planetary text-white hover:bg-galaxy shadow-md shadow-planetary/30 hover:shadow-galaxy/30 active:scale-95'
-              : 'bg-meteor text-universe/50 cursor-not-allowed'}
-          `}
-        >
-          {isProcessing ? 'Processing...' : 'Process Video'}
-        </button>
+        <div className="ml-auto">
+          <button
+            onClick={onProcess}
+            disabled={!hasPreview || isProcessing}
+            className={`px-6 py-2.5 rounded-full font-display font-semibold text-sm transition-all
+              ${hasPreview && !isProcessing
+                ? 'bg-planetary text-white hover:bg-galaxy shadow-md shadow-planetary/30 hover:shadow-galaxy/30 active:scale-95'
+                : 'bg-meteor text-universe/50 cursor-not-allowed'}
+            `}
+          >
+            {isProcessing ? 'Processing...' : 'Process Video'}
+          </button>
+        </div>
       </div>
     </section>
   )
 }
-

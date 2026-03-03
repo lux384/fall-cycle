@@ -93,7 +93,7 @@ export default function App() {
       <Navbar onAboutToggle={() => setAboutOpen((open) => !open)} onLogoClick={handleReset} />
       <AboutPanel isOpen={aboutOpen} onClose={() => setAboutOpen(false)} />
 
-      <main className="flex-1 w-full max-w-[1400px] mx-auto px-4 py-4 sm:py-6">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-2 sm:px-4 lg:px-6 py-3 sm:py-5">
         <div className="relative min-h-[34rem]">
           <div
             className={`transition-all duration-500 ease-out ${mode === 'results'
@@ -101,7 +101,7 @@ export default function App() {
               : 'opacity-100 translate-y-0 relative'}
             `}
           >
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 sm:gap-6 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 sm:gap-4 items-start lg:items-stretch">
               <div className="lg:col-span-1">
                 <FallClassificationCards variant="sidebar" activeStageKey={null} />
               </div>
@@ -124,7 +124,7 @@ export default function App() {
               : 'opacity-0 translate-y-3 pointer-events-none absolute inset-0'}
             `}
           >
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 items-start">
               <div className="lg:col-span-3">
                 <FallClassificationCards variant="topRow" activeStageKey={currentStage?.key || null} />
               </div>
@@ -156,5 +156,4 @@ export default function App() {
     </div>
   )
 }
-
 

@@ -27,10 +27,8 @@ export default function FallChart({ title, dataKey, unit, color, activePhase, cu
     return mockData.filter(d => d.time >= phase.timeStart && d.time <= phase.timeEnd)
   }, [activePhase])
 
-  const activePhaseData = PHASES.find(p => p.id === activePhase)
-
   return (
-    <div className="bg-white rounded-2xl border border-venus/40 p-4 shadow-sm">
+    <div className="bg-white rounded-2xl border border-venus/40 p-4 shadow-sm min-h-[238px] h-full">
       <h3 className="font-display font-semibold text-galaxy text-sm mb-3">{title}</h3>
       <ResponsiveContainer width="100%" height={160}>
         <AreaChart data={filteredData} margin={{ top: 5, right: 5, bottom: 0, left: -10 }}>
@@ -88,18 +86,6 @@ export default function FallChart({ title, dataKey, unit, color, activePhase, cu
           />
         </AreaChart>
       </ResponsiveContainer>
-
-      {/* Phase labels legend (only in all mode) */}
-      {activePhase === 'all' && (
-        <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2">
-          {PHASES.map(phase => (
-            <div key={phase.id} className="flex items-center gap-1">
-              <div className="w-2 h-2 rounded-full" style={{ backgroundColor: phase.color }} />
-              <span className="text-xs text-universe/70 font-body">{phase.fullLabel}</span>
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

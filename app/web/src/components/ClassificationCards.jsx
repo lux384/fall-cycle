@@ -4,7 +4,7 @@ export default function FallClassificationCards({ variant = 'sidebar', activeSta
   const isTopRow = variant === 'topRow'
 
   return (
-    <section className="rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-3 sm:p-4 bg-milkyway">
+    <section className="rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-3 sm:p-4 bg-milkyway h-full">
       <h2 className="font-display font-extrabold text-planetary text-lg sm:text-xl mb-2 sm:mb-3">
         Fall Classification
       </h2>
