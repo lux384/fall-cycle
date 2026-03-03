@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+﻿import { useMemo } from 'react'
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis,
   CartesianGrid, Tooltip, ReferenceLine, ReferenceArea
@@ -28,9 +28,9 @@ export default function FallChart({ title, dataKey, unit, color, activePhase, cu
   }, [activePhase])
 
   return (
-    <div className="bg-white rounded-2xl border border-venus/40 p-4 shadow-sm min-h-[238px] h-full">
+    <div className="bg-white rounded-2xl border border-venus/40 p-4 shadow-sm min-h-[216px] h-full">
       <h3 className="font-display font-semibold text-galaxy text-sm mb-3">{title}</h3>
-      <ResponsiveContainer width="100%" height={160}>
+      <ResponsiveContainer width="100%" height={145}>
         <AreaChart data={filteredData} margin={{ top: 5, right: 5, bottom: 0, left: -10 }}>
           <defs>
             <linearGradient id={`grad-${dataKey}`} x1="0" y1="0" x2="0" y2="1">
@@ -89,3 +89,4 @@ export default function FallChart({ title, dataKey, unit, color, activePhase, cu
     </div>
   )
 }
+

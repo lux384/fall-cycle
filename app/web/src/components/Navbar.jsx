@@ -23,7 +23,7 @@ export default function Navbar({ onAboutToggle, onLogoClick }) {
         <div className="flex items-center gap-2">
           {/* GitHub */}
           <a
-            href="https://github.com"
+            href="https://github.com/acnam384/fall-cycle"
             target="_blank"
             rel="noopener noreferrer"
             className="w-10 h-10 sm:w-12 sm:h-12 rounded-full flex bg-milkyway items-center justify-center text-planetary hover:text-white hover:bg-white/10 transition-all"

@@ -40,21 +40,21 @@ export default function AboutPanel({ isOpen, onClose }) {
         {/* Body */}
         <div className="p-5 space-y-4">
           <p className="text-sm text-galaxy/80 leading-relaxed font-body">
-            FallSight is an AI-powered fall detection and classification system that processes video footage to identify and classify different phases of fall events.
+            FallSight is a video-based fall phase analysis system designed to detect and characterize biomechanical changes during fall events. The system leverages pose estimation techniques to extract skeletal keypoints and derives temporal motion features to model instability patterns.
           </p>
           <p className="text-sm text-galaxy/80 leading-relaxed font-body">
-            It extracts skeletal keypoints and temporal information to provide comprehensive fall analysis for medical and safety applications — helping clinicians, researchers, and caregivers understand fall dynamics in detail.
+            Through structured feature computation and phase classification, FallSight enables detailed examination of fall progression, supporting applications in elderly monitoring, rehabilitation research, and risk assessment studies.
           </p>
 
           <div className="bg-meteor rounded-xl p-4 space-y-2">
             <h3 className="font-display font-semibold text-galaxy text-sm">Phase Detection</h3>
             <p className="text-xs text-galaxy/70 font-body leading-relaxed">
-              The system identifies four distinct phases: Normal, Pre-Fall, Fall, and Post-Fall, each with specific biomechanical markers derived from skeletal pose estimation.
+              The system identifies four fall phases: Normal, Pre-Fall, Fall, and Post-Fall. Classification is based on pose-derived motion and instability features extracted over time.
             </p>
           </div>
 
           <a
-            href="https://docs.google.com"
+            href="https://docs.google.com/document/d/17IpMmP6G7v4uS3OmtaMfFYSMNIxWgwbSYf4LQ0DDl6w/edit?usp=sharing"
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-2 w-full bg-planetary text-white rounded-xl px-4 py-3 font-display font-semibold text-sm hover:bg-galaxy transition-colors justify-center group"
