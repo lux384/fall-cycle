@@ -93,11 +93,11 @@ export default function App() {
       <Navbar onAboutToggle={() => setAboutOpen((open) => !open)} onLogoClick={handleReset} />
       <AboutPanel isOpen={aboutOpen} onClose={() => setAboutOpen(false)} />
 
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-2 sm:px-4 lg:px-6 py-3 sm:py-5">
-        <div className="relative min-h-[34rem]">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-2 sm:px-4 lg:px-6 py-2 sm:py-3">
+        <div className="relative lg:min-h-[28rem]">
           <div
             className={`transition-all duration-500 ease-out ${mode === 'results'
-              ? 'opacity-0 translate-y-3 pointer-events-none absolute inset-0'
+              ? 'opacity-0 translate-y-3 pointer-events-none absolute inset-0 overflow-hidden'
               : 'opacity-100 translate-y-0 relative'}
             `}
           >
@@ -121,10 +121,10 @@ export default function App() {
           <div
             className={`transition-all duration-500 ease-out ${mode === 'results'
               ? 'opacity-100 translate-y-0 relative'
-              : 'opacity-0 translate-y-3 pointer-events-none absolute inset-0'}
+              : 'opacity-0 translate-y-3 pointer-events-none absolute inset-0 overflow-hidden'}
             `}
           >
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 items-start lg:items-stretch">
               <div className="lg:col-span-3">
                 <FallClassificationCards variant="topRow" activeStageKey={currentStage?.key || null} />
               </div>

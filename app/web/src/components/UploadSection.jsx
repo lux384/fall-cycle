@@ -64,13 +64,16 @@ export default function UploadPanel({ preview, onFileSelected, onProcess, isProc
         />
 
         {hasPreview && isProcessing ? (
-          <div className="absolute inset-0">
+          <div className="absolute inset-0 z-0 pointer-events-none bg-galaxy/20">
             <video
               src={preview.src}
               className="w-full h-full object-cover"
               controls={false}
+              autoPlay
+              loop
               muted
               playsInline
+              preload="auto"
             />
           </div>
         ) : hasPreview ? (
