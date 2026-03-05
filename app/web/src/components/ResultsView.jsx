@@ -15,6 +15,7 @@ export default function ResultsView({
   videoSrc,
   stages,
   instabilitySeries,
+  chartSeries,
   currentTime,
   duration,
   onTimeUpdate,
@@ -114,6 +115,8 @@ export default function ResultsView({
                 dataKey={graph.dataKey}
                 unit={graph.unit}
                 color={graph.color}
+                data={chartSeries}
+                stages={stages}
                 activePhase={chartsPhase}
                 currentTime={currentTime}
               />

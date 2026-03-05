@@ -4,7 +4,14 @@ import ProcessingOverlay from './ProcessingOverlay'
 const ACCEPTED_TYPES = ['video/mp4', 'video/avi', 'video/quicktime', 'video/webm', 'video/x-msvideo']
 const ACCEPTED_EXT = '.mp4,.avi,.mov,.webm'
 
-export default function UploadPanel({ preview, onFileSelected, onProcess, isProcessing = false, processingStep = 0 }) {
+export default function UploadPanel({
+  preview,
+  onFileSelected,
+  onProcess,
+  isProcessing = false,
+  processingStep = 0,
+  externalError = '',
+}) {
   const inputRef = useRef(null)
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState('')
@@ -124,9 +131,9 @@ export default function UploadPanel({ preview, onFileSelected, onProcess, isProc
       </div>
 
       <div className="flex items-center gap-3">
-        {error && (
+        {(error || externalError) && (
           <p className="text-xs text-red-500 font-body">
-            {error}
+            {error || externalError}
           </p>
         )}
 
