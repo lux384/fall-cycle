@@ -85,5 +85,6 @@ def run_inference(video_path: Path, stage_model: StageModel, progress_cb=None) -
         frame_probs=frame_probs,
         frame_labels=frame_labels,
         class_order=stage_model.class_order,
+        pose_df=pose_df,
     )
     return payload

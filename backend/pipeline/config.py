@@ -17,7 +17,7 @@ DEFAULT_CLASSES = ["Normal", "Pre-Fall", "Fall", "Post-Fall"]
 DEFAULT_WINDOW_SIZE = 30
 DEFAULT_STRIDE = 5
 DEFAULT_MASK_VALUE = 0.0
-DEFAULT_EMA_ALPHA = 0.35
+DEFAULT_EMA_ALPHA = 0.25
 
 # Minimum duration constraints for timeline smoothing
 MIN_STAGE_SECONDS = {

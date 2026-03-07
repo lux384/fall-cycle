@@ -1,17 +1,17 @@
-﻿import { useMemo } from 'react'
+import { useMemo } from 'react'
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis,
-  CartesianGrid, Tooltip, ReferenceLine, ReferenceArea
+  CartesianGrid, Tooltip, ReferenceLine, ReferenceArea,
 } from 'recharts'
-import { mockData, PHASES } from '../mockData'
+import { STAGE_CONFIG } from '../stageConfig'
 
 const CustomTooltip = ({ active, payload, label }) => {
   if (active && payload?.length) {
     return (
       <div className="bg-galaxy/90 text-white rounded-lg px-3 py-2 text-xs font-body shadow-xl">
         <p className="text-white/60 mb-1">t = {label}s</p>
-        {payload.map((p, i) => (
-          <p key={i} style={{ color: p.color }}>{p.name}: {p.value}</p>
+        {payload.map((point, idx) => (
+          <p key={idx} style={{ color: point.color }}>{point.name}: {point.value}</p>
         ))}
       </div>
     )
@@ -19,13 +19,14 @@ const CustomTooltip = ({ active, payload, label }) => {
   return null
 }
 
-export default function FallChart({ title, dataKey, unit, color, activePhase, currentTime }) {
+export default function FallChart({ title, dataKey, unit, color, data = [], stages = [], activePhase, currentTime }) {
   const filteredData = useMemo(() => {
-    if (activePhase === 'all' || !activePhase) return mockData
-    const phase = PHASES.find(p => p.id === activePhase)
-    if (!phase) return mockData
-    return mockData.filter(d => d.time >= phase.timeStart && d.time <= phase.timeEnd)
-  }, [activePhase])
+    if (!Array.isArray(data) || !data.length) return []
+    if (activePhase === 'all' || !activePhase) return data
+    const targetStage = stages.find((stage) => stage.key === activePhase)
+    if (!targetStage) return data
+    return data.filter((point) => point.time >= targetStage.start && point.time <= targetStage.end)
+  }, [activePhase, data, stages])
 
   return (
     <div className="bg-white rounded-2xl border border-venus/40 p-4 shadow-sm min-h-[216px] h-full">
@@ -44,28 +45,26 @@ export default function FallChart({ title, dataKey, unit, color, activePhase, cu
             tick={{ fontSize: 9, fill: '#7096D1' }}
             tickLine={false}
             axisLine={false}
-            tickFormatter={v => `${v}s`}
+            tickFormatter={(value) => `${value}s`}
           />
           <YAxis
             tick={{ fontSize: 9, fill: '#7096D1' }}
             tickLine={false}
             axisLine={false}
-            tickFormatter={v => unit ? `${v}${unit}` : v}
+            tickFormatter={(value) => (unit ? `${value}${unit}` : value)}
           />
           <Tooltip content={<CustomTooltip />} />
 
-          {/* Phase background regions (only in 'all' mode) */}
-          {activePhase === 'all' && PHASES.map(phase => (
+          {activePhase === 'all' && Array.isArray(stages) && stages.map((stage) => (
             <ReferenceArea
-              key={phase.id}
-              x1={phase.timeStart}
-              x2={phase.timeEnd}
-              fill={phase.color}
+              key={`${stage.key}-${stage.start}-${stage.end}`}
+              x1={stage.start}
+              x2={stage.end}
+              fill={STAGE_CONFIG[stage.key]?.color || color}
               fillOpacity={0.06}
             />
           ))}
 
-          {/* Current time indicator */}
           {currentTime != null && (
             <ReferenceLine
               x={parseFloat(currentTime.toFixed(1))}

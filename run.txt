@@ -1,0 +1,9 @@
+python -m pip --version
+python -m ensurepip --upgrade
+pyton -m pip install --upgrade pip setuptools wheel
+python -m pip --version
+python -m pip install mediapipe
+python -m pip install -r requirements.txt
+cd app/web
+npm install
+npm audit fix --force

@@ -1,91 +1,245 @@
-﻿import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import AboutPanel from './components/AboutPanel'
 import FallClassificationCards from './components/ClassificationCards'
 import Navbar from './components/Navbar'
 import ResultsView from './components/ResultsView'
 import UploadPanel from './components/UploadSection'
-import { DEFAULT_STAGES, getStageByTime, makeDummyInstabilitySeries } from './stageConfig'
+import { DEFAULT_STAGES, getStageByTime, makeDummyInstabilitySeries, STAGE_CONFIG } from './stageConfig'
 
-const PROCESSING_TOTAL_MS = 2200
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
+const POLL_INTERVAL_MS = 1000
+const POLL_TIMEOUT_MS = 3 * 60 * 1000
+
+const LABEL_TO_STAGE_KEY = {
+  normal: 'N',
+  'pre-fall': 'PF',
+  prefall: 'PF',
+  fall: 'F',
+  'post-fall': 'PO',
+  postfall: 'PO',
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+function parseApiError(payload, fallbackMessage) {
+  if (typeof payload?.message === 'string' && payload.message.trim()) return payload.message
+  return fallbackMessage
+}
+
+function toFiniteNumber(value) {
+  const num = Number(value)
+  return Number.isFinite(num) ? num : null
+}
+
+function normalizeStageKey(rawKey, rawLabel) {
+  const upperKey = typeof rawKey === 'string' ? rawKey.trim().toUpperCase() : ''
+  if (upperKey && STAGE_CONFIG[upperKey]) return upperKey
+  const label = typeof rawLabel === 'string' ? rawLabel.trim().toLowerCase() : ''
+  return LABEL_TO_STAGE_KEY[label] || null
+}
+
+function normalizeTimeline(timeline) {
+  if (!Array.isArray(timeline)) return []
+  const parsed = timeline
+    .map((stage) => {
+      const key = normalizeStageKey(stage?.key, stage?.label)
+      const start = toFiniteNumber(stage?.start)
+      const end = toFiniteNumber(stage?.end)
+      if (!key || start == null || end == null || end < start) return null
+      return { key, label: STAGE_CONFIG[key].label, start, end: end === start ? start + 0.001 : end }
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.start - b.start)
+  return parsed.length ? parsed : []
+}
+
+function normalizeInstabilitySeries(instabilitySeries) {
+  if (!Array.isArray(instabilitySeries)) return []
+  return instabilitySeries
+    .map((point) => {
+      const t = toFiniteNumber(point?.t)
+      const rawValue = toFiniteNumber(point?.value)
+      if (t == null || rawValue == null) return null
+      const asPercent = rawValue <= 1 ? rawValue * 100 : rawValue
+      return { t, value: Math.max(0, Math.min(100, asPercent)) }
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.t - b.t)
+}
+
+function normalizeChartSeries(timeIndex, features) {
+  if (!Array.isArray(timeIndex) || !features) return []
+  const theta = Array.isArray(features.trunk_deflection) ? features.trunk_deflection : Array.isArray(features.theta_deg) ? features.theta_deg : []
+  const whr = Array.isArray(features.whr) ? features.whr : []
+  const vc = Array.isArray(features.vc) ? features.vc : Array.isArray(features.centroid_velocity) ? features.centroid_velocity : []
+  const meanG = Array.isArray(features.gradient_magnitude) ? features.gradient_magnitude : Array.isArray(features.mean_G) ? features.mean_G : []
+  const sigma2G = Array.isArray(features.gradient_variance) ? features.gradient_variance : Array.isArray(features.sigma2G) ? features.sigma2G : []
+
+  const lengths = [timeIndex.length, theta.length, whr.length, vc.length, meanG.length, sigma2G.length]
+  if (lengths.some((n) => n <= 0)) return []
+  const sampleCount = Math.min(...lengths)
+  if (sampleCount <= 0) return []
+
+  const points = []
+  for (let i = 0; i < sampleCount; i += 1) {
+    const time = toFiniteNumber(timeIndex[i])
+    const thetaDeg = toFiniteNumber(theta[i])
+    const whrVal = toFiniteNumber(whr[i])
+    const vcVal = toFiniteNumber(vc[i])
+    const meanGVal = toFiniteNumber(meanG[i])
+    const sigma2GVal = toFiniteNumber(sigma2G[i])
+    if (time == null || thetaDeg == null || whrVal == null || vcVal == null || meanGVal == null || sigma2GVal == null) continue
+    points.push({ time, thetaDeg, whr: whrVal, vc: vcVal, meanG: meanGVal, sigma2G: sigma2GVal })
+  }
+  return points.sort((a, b) => a.time - b.time)
+}
+
+function normalizePoseSeries(debugPayload) {
+  const series = debugPayload?.pose_landmarks
+  if (!Array.isArray(series)) return []
+  return series
+    .map((frame) => {
+      const t = toFiniteNumber(frame?.t)
+      const landmarks = Array.isArray(frame?.landmarks) ? frame.landmarks : null
+      if (t == null || !landmarks) return null
+      const parsed = landmarks.map((lm) => ({
+        x: toFiniteNumber(lm?.x),
+        y: toFiniteNumber(lm?.y),
+        vis: toFiniteNumber(lm?.vis),
+      }))
+      return { t, landmarks: parsed }
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.t - b.t)
+}
 
 export default function App() {
   const [mode, setMode] = useState('upload')
   const [aboutOpen, setAboutOpen] = useState(false)
-
   const [file, setFile] = useState(null)
   const [videoSrc, setVideoSrc] = useState(null)
-
   const [stages, setStages] = useState(DEFAULT_STAGES)
   const [instabilitySeries, setInstabilitySeries] = useState(makeDummyInstabilitySeries(11))
-
+  const [chartSeries, setChartSeries] = useState([])
+  const [poseSeries, setPoseSeries] = useState([])
+  const [apiError, setApiError] = useState('')
   const [processingStep, setProcessingStep] = useState(0)
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
 
-  const processingTimerRef = useRef(null)
   const processingIntervalRef = useRef(null)
-
+  const activeProcessIdRef = useRef(0)
   const preview = useMemo(() => ({ file, src: videoSrc }), [file, videoSrc])
   const currentStage = useMemo(() => getStageByTime(stages, currentTime), [stages, currentTime])
 
   useEffect(() => {
     return () => {
-      if (processingTimerRef.current) clearTimeout(processingTimerRef.current)
+      activeProcessIdRef.current += 1
       if (processingIntervalRef.current) clearInterval(processingIntervalRef.current)
       if (videoSrc) URL.revokeObjectURL(videoSrc)
     }
   }, [videoSrc])
 
   const handleFileSelected = (selectedFile) => {
+    activeProcessIdRef.current += 1
     if (videoSrc) URL.revokeObjectURL(videoSrc)
-
     if (!selectedFile) {
       setFile(null)
       setVideoSrc(null)
       setCurrentTime(0)
       setDuration(0)
+      setStages(DEFAULT_STAGES)
+      setInstabilitySeries(makeDummyInstabilitySeries(11))
+      setChartSeries([])
+      setPoseSeries([])
+      setApiError('')
       if (mode !== 'upload') setMode('upload')
       return
     }
-
     setFile(selectedFile)
     setVideoSrc(URL.createObjectURL(selectedFile))
     setCurrentTime(0)
     setDuration(0)
+    setApiError('')
     if (mode === 'results') setMode('upload')
   }
 
-  const handleProcess = () => {
-    if (!videoSrc || mode === 'processing') return
-
+  const handleProcess = async () => {
+    if (!file || !videoSrc || mode === 'processing') return
+    const processId = Date.now()
+    activeProcessIdRef.current = processId
+    setApiError('')
     setMode('processing')
     setProcessingStep(0)
-
     if (processingIntervalRef.current) clearInterval(processingIntervalRef.current)
     processingIntervalRef.current = setInterval(() => {
       setProcessingStep((prev) => (prev + 1) % 3)
     }, 700)
 
-    if (processingTimerRef.current) clearTimeout(processingTimerRef.current)
-    processingTimerRef.current = setTimeout(() => {
-      if (processingIntervalRef.current) clearInterval(processingIntervalRef.current)
-      setStages(DEFAULT_STAGES)
-      setInstabilitySeries(makeDummyInstabilitySeries(11))
+    try {
+      const uploadForm = new FormData()
+      uploadForm.append('video', file)
+      const uploadResponse = await fetch(`${API_BASE_URL}/api/v1/upload`, { method: 'POST', body: uploadForm })
+      const uploadPayload = await uploadResponse.json().catch(() => ({}))
+      if (!uploadResponse.ok || uploadPayload?.status === 'error') throw new Error(parseApiError(uploadPayload, 'Upload failed.'))
+      const runId = uploadPayload?.run_id
+      if (!runId) throw new Error('Upload succeeded but no run_id was returned.')
+
+      const startedAt = Date.now()
+      let inferencePayload = null
+      while (Date.now() - startedAt <= POLL_TIMEOUT_MS) {
+        if (activeProcessIdRef.current !== processId) return
+        const inferenceResponse = await fetch(`${API_BASE_URL}/api/v1/inference/${encodeURIComponent(runId)}`)
+        const payload = await inferenceResponse.json().catch(() => ({}))
+        if (!inferenceResponse.ok) throw new Error(parseApiError(payload, 'Failed to fetch inference result.'))
+        if (payload?.status === 'error') throw new Error(parseApiError(payload, 'Model inference failed.'))
+        if (payload?.status === 'success') {
+          inferencePayload = payload
+          break
+        }
+        await sleep(POLL_INTERVAL_MS)
+      }
+      if (!inferencePayload) throw new Error('Inference timed out. Please try again.')
+
+      const normalizedStages = normalizeTimeline(inferencePayload.timeline)
+      const normalizedInstability = normalizeInstabilitySeries(inferencePayload.instability_series)
+      const normalizedCharts = normalizeChartSeries(inferencePayload.time_index, inferencePayload.features)
+      const normalizedPoseSeries = normalizePoseSeries(inferencePayload.debug)
+
+      if (!normalizedStages.length || !normalizedInstability.length || !normalizedCharts.length) {
+        throw new Error('Inference response was incomplete. Please rerun inference.')
+      }
+
+      setStages(normalizedStages)
+      setInstabilitySeries(normalizedInstability)
+      setChartSeries(normalizedCharts)
+      setPoseSeries(normalizedPoseSeries)
       setMode('results')
+    } catch (error) {
+      setApiError(error instanceof Error ? error.message : 'Unable to process video.')
+      setMode('upload')
+    } finally {
+      if (processingIntervalRef.current) clearInterval(processingIntervalRef.current)
       setProcessingStep(0)
-    }, PROCESSING_TOTAL_MS)
+    }
   }
 
   const handleReset = () => {
-    if (processingTimerRef.current) clearTimeout(processingTimerRef.current)
+    activeProcessIdRef.current += 1
     if (processingIntervalRef.current) clearInterval(processingIntervalRef.current)
-
     setMode('upload')
     setFile(null)
     if (videoSrc) URL.revokeObjectURL(videoSrc)
     setVideoSrc(null)
     setCurrentTime(0)
     setDuration(0)
+    setStages(DEFAULT_STAGES)
+    setInstabilitySeries(makeDummyInstabilitySeries(11))
+    setChartSeries([])
+    setPoseSeries([])
+    setApiError('')
   }
 
   return (
@@ -95,17 +249,11 @@ export default function App() {
 
       <main className="flex-1 w-full max-w-[1440px] mx-auto px-2 sm:px-4 lg:px-6 py-2 sm:py-3">
         <div className="relative lg:min-h-[28rem]">
-          <div
-            className={`transition-all duration-500 ease-out ${mode === 'results'
-              ? 'opacity-0 translate-y-3 pointer-events-none absolute inset-0 overflow-hidden'
-              : 'opacity-100 translate-y-0 relative'}
-            `}
-          >
+          <div className={`transition-all duration-500 ease-out ${mode === 'results' ? 'opacity-0 translate-y-3 pointer-events-none absolute inset-0 overflow-hidden' : 'opacity-100 translate-y-0 relative'}`}>
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 sm:gap-4 items-start lg:items-stretch">
               <div className="lg:col-span-1">
                 <FallClassificationCards variant="sidebar" activeStageKey={null} />
               </div>
-
               <div className="lg:col-span-3">
                 <UploadPanel
                   preview={preview}
@@ -113,26 +261,23 @@ export default function App() {
                   onProcess={handleProcess}
                   isProcessing={mode === 'processing'}
                   processingStep={processingStep}
+                  externalError={apiError}
                 />
               </div>
             </div>
           </div>
 
-          <div
-            className={`transition-all duration-500 ease-out ${mode === 'results'
-              ? 'opacity-100 translate-y-0 relative'
-              : 'opacity-0 translate-y-3 pointer-events-none absolute inset-0 overflow-hidden'}
-            `}
-          >
+          <div className={`transition-all duration-500 ease-out ${mode === 'results' ? 'opacity-100 translate-y-0 relative' : 'opacity-0 translate-y-3 pointer-events-none absolute inset-0 overflow-hidden'}`}>
             <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 sm:gap-4 items-start lg:items-stretch">
               <div className="lg:col-span-1">
                 <FallClassificationCards variant="resultsQuarter" activeStageKey={currentStage?.key || null} />
               </div>
-
               <ResultsView
                 videoSrc={videoSrc}
+                poseSeries={poseSeries}
                 stages={stages}
                 instabilitySeries={instabilitySeries}
+                chartSeries={chartSeries}
                 currentTime={currentTime}
                 duration={duration}
                 onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
@@ -140,9 +285,7 @@ export default function App() {
                   const mediaDuration = event.currentTarget.duration || 0
                   setDuration(mediaDuration)
                 }}
-                onSeek={(targetTime) => {
-                  setCurrentTime(targetTime)
-                }}
+                onSeek={(targetTime) => setCurrentTime(targetTime)}
                 onReset={handleReset}
               />
             </div>
@@ -156,4 +299,3 @@ export default function App() {
     </div>
   )
 }
-

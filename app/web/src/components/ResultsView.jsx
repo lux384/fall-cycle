@@ -1,25 +1,30 @@
-﻿import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import FallChart from './FallChart'
 import PhaseToggleBar from './PhaseToggleBar'
 import SegmentedTimeline from './SegmentedTimeline'
+import SkeletonCanvas from './SkeletonCanvas'
 import VideoStageOverlay from './VideoStageOverlay'
 import { getInstabilityAtTime, getStageByTime, STAGE_CONFIG, STAGE_ORDER } from '../stageConfig'
 
 const GRAPHS = [
-  { id: 'gradient-mag', title: 'Gradient Magnitude', dataKey: 'gradientMag', unit: '', color: '#334EAC' },
-  { id: 'gradient-var', title: 'Gradient Variance', dataKey: 'gradientVar', unit: '', color: '#7096D1' },
-  { id: 'trunk-def', title: 'Trunk Deflection', dataKey: 'trunkDeflection', unit: 'deg', color: '#F9B94E' },
+  { id: 'theta', title: 'Trunk Deflection', dataKey: 'thetaDeg', unit: 'deg', color: '#F9B94E' },
+  { id: 'whr', title: 'WHR', dataKey: 'whr', unit: '', color: '#7CCBA2' },
+  { id: 'vc', title: 'Centroid Velocity', dataKey: 'vc', unit: '', color: '#F28E2B' },
+  { id: 'mean-g', title: 'Gradient Magnitude', dataKey: 'meanG', unit: '', color: '#334EAC' },
+  { id: 'sigma2g', title: 'Gradient Variance', dataKey: 'sigma2G', unit: '', color: '#7096D1' },
 ]
 
-const GRAPH_PLACEHOLDERS = [
-  { id: 'variance', title: 'Variance (Placeholder)' },
-  { id: 'whr', title: 'WHR (Placeholder)' },
-]
+function missingSeries(data, key) {
+  if (!Array.isArray(data) || !data.length) return true
+  return !data.some((row) => Number.isFinite(Number(row?.[key])))
+}
 
 export default function ResultsView({
   videoSrc,
+  poseSeries,
   stages,
   instabilitySeries,
+  chartSeries,
   currentTime,
   duration,
   onTimeUpdate,
@@ -30,13 +35,8 @@ export default function ResultsView({
   const videoRef = useRef(null)
   const [chartsPhase, setChartsPhase] = useState('all')
 
-  const currentStage = useMemo(() => {
-    return getStageByTime(stages, currentTime)
-  }, [stages, currentTime])
-
-  const instability = useMemo(() => {
-    return getInstabilityAtTime(instabilitySeries, currentTime)
-  }, [instabilitySeries, currentTime])
+  const currentStage = useMemo(() => getStageByTime(stages, currentTime), [stages, currentTime])
+  const instability = useMemo(() => getInstabilityAtTime(instabilitySeries, currentTime), [instabilitySeries, currentTime])
 
   return (
     <>
@@ -59,20 +59,20 @@ export default function ResultsView({
           <div className="w-full sm:w-auto sm:min-w-[360px] flex items-center gap-2 rounded-xl border border-planetary/40 bg-meteor/70 p-1.5 sm:ml-auto">
             <span className="px-1 text-xs font-display font-semibold text-galaxy/80">Temporal</span>
             <div className="flex-1 sm:w-[250px]">
-            <SegmentedTimeline
-              stages={stages}
-              currentTime={currentTime}
-              duration={duration}
-              onSeek={(targetTime) => {
-                if (videoRef.current) {
-                  videoRef.current.currentTime = targetTime
-                  videoRef.current.play()
-                }
-                onSeek(targetTime)
-              }}
-              activeStageKey={currentStage?.key}
-              compact={true}
-            />
+              <SegmentedTimeline
+                stages={stages}
+                currentTime={currentTime}
+                duration={duration}
+                onSeek={(targetTime) => {
+                  if (videoRef.current) {
+                    videoRef.current.currentTime = targetTime
+                    videoRef.current.play()
+                  }
+                  onSeek(targetTime)
+                }}
+                activeStageKey={currentStage?.key}
+                compact={true}
+              />
             </div>
           </div>
         </div>
@@ -89,25 +89,11 @@ export default function ResultsView({
             />
             <VideoStageOverlay currentStage={currentStage} currentTime={currentTime} instability={instability} />
             <div className="absolute left-2 top-2 rounded-full bg-milkyway/90 px-2 py-0.5 text-[10px] sm:text-xs font-body text-galaxy">
-              Preview / Raw Video
+              Raw Video
             </div>
           </div>
 
-          <div className="relative rounded-xl overflow-hidden border border-venus/60 bg-sky/20 aspect-video flex items-center justify-center">
-            <span className="rounded-full bg-milkyway/90 px-3 py-1 text-xs sm:text-sm font-body text-galaxy border border-venus/60">
-              Skeletal Only (Placeholder)
-            </span>
-          </div>
-        </div>
-
-        <div className="mt-3 rounded-xl border border-planetary/40 bg-meteor/60 p-2.5">
-          <div className="mb-2 text-xs font-display font-semibold text-galaxy/80">Features</div>
-          <div className="flex flex-wrap gap-2">
-            <span className="rounded-full border border-planetary/40 bg-milkyway px-2.5 py-1 text-xs text-galaxy">Variance</span>
-            <span className="rounded-full border border-planetary/40 bg-milkyway px-2.5 py-1 text-xs text-galaxy">WHR</span>
-            <span className="rounded-full border border-planetary/40 bg-milkyway px-2.5 py-1 text-xs text-galaxy">COM Shift</span>
-            <span className="rounded-full border border-planetary/40 bg-milkyway px-2.5 py-1 text-xs text-galaxy">Angular Velocity</span>
-          </div>
+          <SkeletonCanvas poseSeries={poseSeries} currentTime={currentTime} />
         </div>
       </section>
 
@@ -136,24 +122,27 @@ export default function ResultsView({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5 flex-1">
           {GRAPHS.map((graph) => (
-            <div key={graph.id} className="h-full">
-              <FallChart
-                title={graph.title}
-                dataKey={graph.dataKey}
-                unit={graph.unit}
-                color={graph.color}
-                activePhase={chartsPhase}
-                currentTime={currentTime}
-              />
-            </div>
-          ))}
-          {GRAPH_PLACEHOLDERS.map((graph) => (
-            <div key={graph.id} className="bg-white rounded-2xl border border-venus/40 p-4 shadow-sm min-h-[216px] h-full flex flex-col">
-              <h3 className="font-display font-semibold text-galaxy text-sm mb-3">{graph.title}</h3>
-              <div className="flex-1 rounded-xl border border-dashed border-planetary/30 bg-meteor/40 flex items-center justify-center">
-                <span className="text-xs font-body text-universe/90">Graph placeholder</span>
+            missingSeries(chartSeries, graph.dataKey) ? (
+              <div key={graph.id} className="bg-white rounded-2xl border border-venus/40 p-4 shadow-sm min-h-[216px] h-full flex flex-col">
+                <h3 className="font-display font-semibold text-galaxy text-sm mb-3">{graph.title}</h3>
+                <div className="flex-1 rounded-xl border border-dashed border-planetary/30 bg-meteor/40 flex items-center justify-center">
+                  <span className="text-xs font-body text-universe/90">Missing feature data</span>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div key={graph.id} className="h-full">
+                <FallChart
+                  title={graph.title}
+                  dataKey={graph.dataKey}
+                  unit={graph.unit}
+                  color={graph.color}
+                  data={chartSeries}
+                  stages={stages}
+                  activePhase={chartsPhase}
+                  currentTime={currentTime}
+                />
+              </div>
+            )
           ))}
         </div>
       </section>

@@ -194,6 +194,7 @@ def build_api_payload(
     frame_probs: np.ndarray | None = None,
     frame_labels: list[str] | None = None,
     class_order: list[str] | None = None,
+    pose_df: pd.DataFrame | None = None,
 ) -> dict:
     if features_df.empty:
         raise RuntimeError("No features were extracted from the video.")
@@ -231,12 +232,22 @@ def build_api_payload(
             "gradient_magnitude": features_df["mean_G"].astype(float).tolist(),
             "gradient_variance": features_df["sigma2G"].astype(float).tolist(),
             "trunk_deflection": features_df["theta_deg"].astype(float).tolist(),
+            "theta_deg": features_df["theta_deg"].astype(float).tolist(),
+            "whr": features_df["whr"].astype(float).tolist(),
+            "vc": features_df["vc"].astype(float).tolist(),
+            "mean_G": features_df["mean_G"].astype(float).tolist(),
+            "sigma2G": features_df["sigma2G"].astype(float).tolist(),
         },
         "time_index": times.astype(float).tolist(),
         "units": {
             "gradient_magnitude": "normalized",
             "gradient_variance": "normalized",
             "trunk_deflection": "deg",
+            "theta_deg": "deg",
+            "whr": "ratio",
+            "vc": "normalized",
+            "mean_G": "normalized",
+            "sigma2G": "normalized",
             "instability": "0-1",
         },
     }
@@ -251,5 +262,27 @@ def build_api_payload(
             },
             "used_peak_fallback": used_peak_fallback,
         }
+    else:
+        payload["debug"] = {"used_peak_fallback": used_peak_fallback}
+
+    if pose_df is not None and not pose_df.empty:
+        pose_series = []
+        expected_cols = [f"L{idx:02d}_{axis}" for idx in range(33) for axis in ("x", "y", "vis")]
+        if all(col in pose_df.columns for col in expected_cols):
+            for i, t in enumerate(times.tolist()):
+                if i >= len(pose_df):
+                    break
+                row = pose_df.iloc[i]
+                landmarks = []
+                for idx in range(33):
+                    landmarks.append(
+                        {
+                            "x": float(row.get(f"L{idx:02d}_x", np.nan)),
+                            "y": float(row.get(f"L{idx:02d}_y", np.nan)),
+                            "vis": float(row.get(f"L{idx:02d}_vis", np.nan)),
+                        }
+                    )
+                pose_series.append({"t": float(t), "landmarks": landmarks})
+            payload["debug"]["pose_landmarks"] = pose_series
 
     return payload
