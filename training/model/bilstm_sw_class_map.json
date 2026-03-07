@@ -1,0 +1,20 @@
+{
+  "class_order": [
+    "Normal",
+    "Pre-Fall",
+    "Fall",
+    "Post-Fall"
+  ],
+  "class_to_index": {
+    "Normal": 0,
+    "Pre-Fall": 1,
+    "Fall": 2,
+    "Post-Fall": 3
+  },
+  "index_to_class": {
+    "0": "Normal",
+    "1": "Pre-Fall",
+    "2": "Fall",
+    "3": "Post-Fall"
+  }
+}
