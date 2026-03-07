@@ -17,7 +17,7 @@ export default function SegmentedTimeline({ stages, currentTime, duration, onSee
               key={stage.key}
               onClick={() => onSeek(stage.start)}
               className={`relative rounded-lg border border-planetary/40 font-display font-semibold text-xs transition-all ${
-                compact ? 'h-7 px-2.5 py-1 text-xs' : 'h-9'
+                compact ? 'h-7 px-2.5 py-1' : 'h-9'
               }`}
               style={{
                 flexGrow: stageDuration,
