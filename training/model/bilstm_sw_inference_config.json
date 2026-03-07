@@ -1,0 +1,17 @@
+{
+  "window_size": 30,
+  "step_size": 5,
+  "features": [
+    "theta_deg",
+    "whr",
+    "vc",
+    "mean_G",
+    "sigma2G"
+  ],
+  "mask_value": 0.0,
+  "smoothing": {
+    "method": "ema",
+    "alpha": 0.25
+  },
+  "transition_hint": "Apply forward-biased transitions N->PF->F->PO for UI stability."
+}

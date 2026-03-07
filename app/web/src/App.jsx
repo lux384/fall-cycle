@@ -49,13 +49,13 @@ function normalizeTimeline(timeline) {
       const key = normalizeStageKey(stage?.key, stage?.label)
       const start = toFiniteNumber(stage?.start)
       const end = toFiniteNumber(stage?.end)
-      if (!key || start == null || end == null || end <= start) return null
+      if (!key || start == null || end == null || end < start) return null
 
       return {
         key,
         label: STAGE_CONFIG[key].label,
         start,
-        end,
+        end: end === start ? start + 0.001 : end,
       }
     })
     .filter(Boolean)

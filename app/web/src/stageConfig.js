@@ -62,7 +62,10 @@ export const FALL_CLASSIFICATION_CONTENT = [
 ]
 
 export function getStageByTime(stages, time) {
-  return stages.find((stage) => time >= stage.start && time < stage.end) || stages[stages.length - 1] || null
+  if (!stages?.length) return null
+  if (time < stages[0].start) return stages[0]
+  const hit = stages.find((stage) => time >= stage.start && time < stage.end)
+  return hit || stages[stages.length - 1]
 }
 
 export function formatVideoTime(seconds) {
