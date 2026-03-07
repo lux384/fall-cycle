@@ -2,6 +2,7 @@
 
 export default function FallClassificationCards({ variant = 'sidebar', activeStageKey = null }) {
   const isTopRow = variant === 'topRow'
+  const isResultsQuarter = variant === 'resultsQuarter'
 
   return (
     <section className="rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-3 sm:p-4 bg-milkyway h-full">
@@ -14,6 +15,8 @@ export default function FallClassificationCards({ variant = 'sidebar', activeSta
         className={
           isTopRow
             ? 'grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4'
+            : isResultsQuarter
+              ? 'grid grid-cols-2 grid-rows-2 gap-2 sm:gap-3'
             : 'grid grid-cols-2 grid-rows-2 gap-2 sm:grid-cols-4 sm:grid-rows-1 lg:grid-cols-1 lg:grid-rows-4'
         }
       >

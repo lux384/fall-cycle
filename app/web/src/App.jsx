@@ -124,9 +124,9 @@ export default function App() {
               : 'opacity-0 translate-y-3 pointer-events-none absolute inset-0 overflow-hidden'}
             `}
           >
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 items-start lg:items-stretch">
-              <div className="lg:col-span-3">
-                <FallClassificationCards variant="topRow" activeStageKey={currentStage?.key || null} />
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-3 sm:gap-4 items-start lg:items-stretch">
+              <div className="lg:col-span-1">
+                <FallClassificationCards variant="resultsQuarter" activeStageKey={currentStage?.key || null} />
               </div>
 
               <ResultsView
