@@ -85,13 +85,15 @@ export default function UploadPanel({
           </div>
         ) : hasPreview ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-3">
-            <video
-              src={preview.src}
-              className="h-[1in] sm:h-[1.25in] w-auto max-w-full object-contain rounded-lg border border-venus/60 bg-sky/20"
-              controls={false}
-              muted
-              playsInline
-            />
+            <div className="h-[1in] sm:h-[3in] min-h-[8rem] max-h-full flex items-center justify-center">
+              <video
+                src={preview.src}
+                className="w-full h-full object-contain rounded-lg border border-venus/60 bg-sky/20"
+                controls={false}
+                muted
+                playsInline
+              />
+            </div>
             <div className="flex items-center gap-2 bg-sky rounded-full px-3 py-1">
               <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-planetary flex-shrink-0">
                 <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm3 2h6v4H7V5zm8 8v2h1v-2h-1zm-2-8h2v2h-2V5zm2 4h-2v2h2V9zm-4-4h2v2h-2V5zm0 4h2v2h-2V9zm-2-4h2v2h-2V5zm0 4h2v2h-2V9zm-4 4v2h8v-2H7zm-2-4H3v2h2v-2zm0-2H3V7h2v2zm0-4H3V5h2v2z" clipRule="evenodd" />
