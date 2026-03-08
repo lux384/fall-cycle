@@ -127,7 +127,6 @@ export default function App() {
   const [apiError, setApiError] = useState('')
   const [processingStep, setProcessingStep] = useState(0)
   const [currentTime, setCurrentTime] = useState(0)
-  const [duration, setDuration] = useState(0)
 
   const processingIntervalRef = useRef(null)
   const activeProcessIdRef = useRef(0)
@@ -149,7 +148,6 @@ export default function App() {
       setFile(null)
       setVideoSrc(null)
       setCurrentTime(0)
-      setDuration(0)
       setStages(DEFAULT_STAGES)
       setInstabilitySeries(makeDummyInstabilitySeries(11))
       setChartSeries([])
@@ -161,7 +159,6 @@ export default function App() {
     setFile(selectedFile)
     setVideoSrc(URL.createObjectURL(selectedFile))
     setCurrentTime(0)
-    setDuration(0)
     setApiError('')
     if (mode === 'results') setMode('upload')
   }
@@ -234,7 +231,6 @@ export default function App() {
     if (videoSrc) URL.revokeObjectURL(videoSrc)
     setVideoSrc(null)
     setCurrentTime(0)
-    setDuration(0)
     setStages(DEFAULT_STAGES)
     setInstabilitySeries(makeDummyInstabilitySeries(11))
     setChartSeries([])
@@ -279,12 +275,7 @@ export default function App() {
                 instabilitySeries={instabilitySeries}
                 chartSeries={chartSeries}
                 currentTime={currentTime}
-                duration={duration}
                 onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
-                onLoadedMetadata={(event) => {
-                  const mediaDuration = event.currentTarget.duration || 0
-                  setDuration(mediaDuration)
-                }}
                 onSeek={(targetTime) => setCurrentTime(targetTime)}
                 onReset={handleReset}
               />

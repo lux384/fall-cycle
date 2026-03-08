@@ -1,9 +1,6 @@
 ﻿import { STAGE_CONFIG } from '../stageConfig'
 
-export default function SegmentedTimeline({ stages, currentTime, duration, onSeek, activeStageKey, compact = false }) {
-  const totalDuration = duration > 0 ? duration : stages[stages.length - 1]?.end || 1
-  const indicatorLeft = `${Math.max(0, Math.min(100, (currentTime / totalDuration) * 100))}%`
-
+export default function SegmentedTimeline({ stages, onSeek, activeStageKey, compact = false }) {
   return (
     <div className="relative">
       <div className="flex gap-1">
@@ -33,13 +30,6 @@ export default function SegmentedTimeline({ stages, currentTime, duration, onSee
             </button>
           )
         })}
-      </div>
-
-      <div className="pointer-events-none absolute inset-x-1 bottom-0.5 h-2">
-        <div
-          className="absolute top-0 bottom-0 w-0.5 rounded-full bg-planetary shadow-[0_0_5px_rgba(51,78,172,0.7)]"
-          style={{ left: indicatorLeft }}
-        />
       </div>
     </div>
   )

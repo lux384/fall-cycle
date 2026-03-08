@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import FallChart from './FallChart'
+import InstabilityMeter from './InstabilityMeter'
 import PhaseToggleBar from './PhaseToggleBar'
 import SegmentedTimeline from './SegmentedTimeline'
 import SkeletonCanvas from './SkeletonCanvas'
-import VideoStageOverlay from './VideoStageOverlay'
 import { getInstabilityAtTime, getStageByTime, STAGE_CONFIG, STAGE_ORDER } from '../stageConfig'
 
 const GRAPHS = [
@@ -26,7 +26,6 @@ export default function ResultsView({
   instabilitySeries,
   chartSeries,
   currentTime,
-  duration,
   onTimeUpdate,
   onLoadedMetadata,
   onSeek,
@@ -37,6 +36,7 @@ export default function ResultsView({
 
   const currentStage = useMemo(() => getStageByTime(stages, currentTime), [stages, currentTime])
   const instability = useMemo(() => getInstabilityAtTime(instabilitySeries, currentTime), [instabilitySeries, currentTime])
+  const currentStageConfig = currentStage ? STAGE_CONFIG[currentStage.key] : null
 
   return (
     <>
@@ -55,14 +55,21 @@ export default function ResultsView({
         </div>
         <hr className="my-2 sm:my-3 border-planetary/50" />
 
-        <div className="mb-3 flex sm:justify-end">
-          <div className="w-full sm:w-auto sm:min-w-[360px] flex items-center gap-2 rounded-xl border border-planetary/40 bg-meteor/70 p-1.5 sm:ml-auto">
-            <span className="px-1 text-xs font-display font-semibold text-galaxy/80">Temporal</span>
-            <div className="flex-1 sm:w-[250px]">
+        <div className="mb-3">
+          <div className="w-full grid grid-cols-1 md:grid-cols-[auto_auto_minmax(16rem,1fr)] items-center gap-2">
+            <div className="h-11 flex items-center gap-2 rounded-lg border border-planetary/40 bg-meteor/70 px-3">
+              <span className="text-[11px] font-display font-semibold text-galaxy/80">STAGE:</span>
+              <span className="text-xs font-display font-bold text-planetary">{currentStage?.label || 'Unknown'}</span>
+              {currentStageConfig && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: currentStageConfig.color }} />}
+            </div>
+            <div className="h-11 flex items-center rounded-lg border border-planetary/40 bg-meteor/70 px-3">
+              <InstabilityMeter value={instability} />
+            </div>
+            <div className="h-11 flex items-center gap-2 min-w-0 rounded-lg border border-planetary/40 bg-meteor/70 px-3">
+              <span className="px-1 text-xs font-display font-semibold text-galaxy/80">Temporal</span>
+              <div className="flex-1 min-w-0">
               <SegmentedTimeline
                 stages={stages}
-                currentTime={currentTime}
-                duration={duration}
                 onSeek={(targetTime) => {
                   if (videoRef.current) {
                     videoRef.current.currentTime = targetTime
@@ -73,6 +80,7 @@ export default function ResultsView({
                 activeStageKey={currentStage?.key}
                 compact={true}
               />
+              </div>
             </div>
           </div>
         </div>
@@ -87,7 +95,6 @@ export default function ResultsView({
               onTimeUpdate={onTimeUpdate}
               onLoadedMetadata={onLoadedMetadata}
             />
-            <VideoStageOverlay currentStage={currentStage} currentTime={currentTime} instability={instability} />
             <div className="absolute left-2 top-2 rounded-full bg-milkyway/90 px-2 py-0.5 text-[10px] sm:text-xs font-body text-galaxy">
               Raw Video
             </div>
