@@ -286,6 +286,7 @@ export default function App() {
                 instabilitySeries={instabilitySeries}
                 chartSeries={chartSeries}
                 currentTime={currentTime}
+                onCurrentTimeChange={setCurrentTime}
                 onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
                 onSeek={(targetTime) => setCurrentTime(targetTime)}
                 onReset={handleReset}

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import FallChart from './FallChart'
 import InstabilityMeter from './InstabilityMeter'
 import PhaseToggleBar from './PhaseToggleBar'
@@ -26,17 +26,57 @@ export default function ResultsView({
   instabilitySeries,
   chartSeries,
   currentTime,
+  onCurrentTimeChange,
   onTimeUpdate,
   onLoadedMetadata,
   onSeek,
   onReset,
 }) {
   const videoRef = useRef(null)
+  const rafRef = useRef(null)
   const [chartsPhase, setChartsPhase] = useState('all')
 
   const currentStage = useMemo(() => getStageByTime(stages, currentTime), [stages, currentTime])
   const instability = useMemo(() => getInstabilityAtTime(instabilitySeries, currentTime), [instabilitySeries, currentTime])
   const currentStageConfig = currentStage ? STAGE_CONFIG[currentStage.key] : null
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video || typeof onCurrentTimeChange !== 'function') return undefined
+
+    const publishTime = () => onCurrentTimeChange(video.currentTime)
+    const stopLoop = () => {
+      if (rafRef.current != null) {
+        cancelAnimationFrame(rafRef.current)
+        rafRef.current = null
+      }
+    }
+    const runLoop = () => {
+      publishTime()
+      rafRef.current = requestAnimationFrame(runLoop)
+    }
+    const startLoop = () => {
+      if (rafRef.current == null) rafRef.current = requestAnimationFrame(runLoop)
+    }
+
+    publishTime()
+    video.addEventListener('play', startLoop)
+    video.addEventListener('pause', stopLoop)
+    video.addEventListener('ended', stopLoop)
+    video.addEventListener('seeking', publishTime)
+    video.addEventListener('seeked', publishTime)
+    video.addEventListener('timeupdate', publishTime)
+
+    return () => {
+      stopLoop()
+      video.removeEventListener('play', startLoop)
+      video.removeEventListener('pause', stopLoop)
+      video.removeEventListener('ended', stopLoop)
+      video.removeEventListener('seeking', publishTime)
+      video.removeEventListener('seeked', publishTime)
+      video.removeEventListener('timeupdate', publishTime)
+    }
+  }, [videoSrc, onCurrentTimeChange])
 
   return (
     <>
