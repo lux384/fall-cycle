@@ -69,6 +69,41 @@ h1, h2, h3, h4, h5 {
   animation: slideDown 0.3s ease forwards;
 }
 
+@keyframes popIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes softGlow {
+  0% { box-shadow: 0 0 0 rgba(51, 78, 172, 0); }
+  50% { box-shadow: 0 0 0.7rem rgba(51, 78, 172, 0.24); }
+  100% { box-shadow: 0 0 0 rgba(51, 78, 172, 0); }
+}
+
+@keyframes syncPulse {
+  0% { opacity: 0.45; transform: scaleX(0.82); }
+  50% { opacity: 0.95; transform: scaleX(1); }
+  100% { opacity: 0.45; transform: scaleX(0.82); }
+}
+
+.ui-pop-in {
+  animation: popIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.soft-glow {
+  animation: softGlow 0.9s ease-out 1;
+}
+
+.sync-pulse {
+  animation: syncPulse 1.05s ease-in-out infinite;
+}
+
+.dropzone-accepted {
+  border-color: var(--planetary) !important;
+  background-color: #e3eeff !important;
+  animation: softGlow 0.45s ease-out 1;
+}
+
 .spinner {
   animation: spin 0.9s linear infinite;
 }
@@ -115,4 +150,15 @@ h1, h2, h3, h4, h5 {
 .about-overlay {
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-slide-down,
+  .pulse-ring,
+  .ui-pop-in,
+  .soft-glow,
+  .sync-pulse {
+    animation: none !important;
+  }
 }

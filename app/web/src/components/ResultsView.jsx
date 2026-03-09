@@ -7,11 +7,11 @@ import SkeletonCanvas from './SkeletonCanvas'
 import { getInstabilityAtTime, getStageByTime, STAGE_CONFIG, STAGE_ORDER } from '../stageConfig'
 
 const GRAPHS = [
-  { id: 'theta', title: 'Trunk Deflection (θ)', dataKey: 'thetaDeg', unit: '°', color: '#F9B94E' },
+  { id: 'theta', title: 'Trunk Deflection (theta)', dataKey: 'thetaDeg', unit: 'deg', color: '#F9B94E' },
   { id: 'whr', title: 'WHR', dataKey: 'whr', unit: '', color: '#7CCBA2' },
   { id: 'vc', title: 'Centroid Velocity', dataKey: 'vc', unit: '', color: '#F28E2B' },
-  { id: 'mean-g', title: 'Gradient Magnitude (|∇I|)', dataKey: 'meanG', unit: '', color: '#334EAC' },
-  { id: 'sigma2g', title: 'Gradient Variance (σ²)', dataKey: 'sigma2G', unit: '', color: '#7096D1' },
+  { id: 'mean-g', title: 'Gradient Magnitude (|grad I|)', dataKey: 'meanG', unit: '', color: '#334EAC' },
+  { id: 'sigma2g', title: 'Gradient Variance (sigma^2)', dataKey: 'sigma2G', unit: '', color: '#7096D1' },
 ]
 
 function missingSeries(data, key) {
@@ -35,6 +35,7 @@ export default function ResultsView({
   const videoRef = useRef(null)
   const rafRef = useRef(null)
   const [chartsPhase, setChartsPhase] = useState('all')
+  const [isVideoPlaying, setIsVideoPlaying] = useState(false)
 
   const currentStage = useMemo(() => getStageByTime(stages, currentTime), [stages, currentTime])
   const instability = useMemo(() => getInstabilityAtTime(instabilitySeries, currentTime), [instabilitySeries, currentTime])
@@ -46,6 +47,7 @@ export default function ResultsView({
 
     const publishTime = () => onCurrentTimeChange(video.currentTime)
     const stopLoop = () => {
+      setIsVideoPlaying(false)
       if (rafRef.current != null) {
         cancelAnimationFrame(rafRef.current)
         rafRef.current = null
@@ -56,6 +58,7 @@ export default function ResultsView({
       rafRef.current = requestAnimationFrame(runLoop)
     }
     const startLoop = () => {
+      setIsVideoPlaying(true)
       if (rafRef.current == null) rafRef.current = requestAnimationFrame(runLoop)
     }
 
@@ -80,12 +83,12 @@ export default function ResultsView({
 
   return (
     <>
-      <section className="lg:col-span-3 rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-3 sm:p-4 bg-milkyway h-full flex flex-col">
+      <section className="lg:col-span-3 rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-3 sm:p-4 bg-milkyway h-full flex flex-col ui-pop-in">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display font-extrabold text-planetary text-lg sm:text-xl">Fall Review</h2>
           <button
             onClick={onReset}
-            className="text-xs text-universe hover:text-planetary font-body transition-colors flex items-center gap-1 whitespace-nowrap"
+            className="text-xs text-universe hover:text-planetary font-body transition-colors duration-200 flex items-center gap-1 whitespace-nowrap"
           >
             <svg viewBox="0 0 20 20" fill="currentColor" className="w-3.5 h-3.5">
               <path fillRule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clipRule="evenodd" />
@@ -95,13 +98,15 @@ export default function ResultsView({
         </div>
         <hr className="my-2 sm:my-3 border-planetary/50" />
 
-        <div className="mb-3">
+        <div className="mb-3 ui-pop-in" style={{ animationDelay: '50ms' }}>
           <div className="w-full grid grid-cols-1 md:grid-cols-2 items-center gap-2">
             <div className="h-11 grid grid-cols-[12rem_minmax(0,1fr)] items-center min-w-0">
-              <div className="flex items-center gap-2 whitespace-nowrap justify-self-start">
+              <div className="flex items-center gap-2 whitespace-nowrap justify-self-start transition-all duration-200">
                 <span className="text-[11px] font-display font-semibold text-galaxy/80">STAGE:</span>
-                <span className="text-xs font-display font-bold text-planetary">{currentStage?.label || 'Unknown'}</span>
-                {currentStageConfig && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: currentStageConfig.color }} />}
+                <span key={currentStage?.key || 'unknown'} className="text-xs font-display font-bold text-planetary ui-pop-in">
+                  {currentStage?.label || 'Unknown'}
+                </span>
+                {currentStageConfig && <span className="h-2 w-2 rounded-full soft-glow" style={{ backgroundColor: currentStageConfig.color }} />}
               </div>
               <div className="w-[12.5rem] max-w-full justify-self-start">
                 <InstabilityMeter value={instability} />
@@ -122,6 +127,7 @@ export default function ResultsView({
                     }}
                     activeStageKey={currentStage?.key}
                     compact={true}
+                    isPlaying={isVideoPlaying}
                   />
                 </div>
               </div>
@@ -130,7 +136,7 @@ export default function ResultsView({
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          <div className="relative rounded-xl overflow-hidden border border-venus/60 bg-sky/20">
+          <div className="relative rounded-xl overflow-hidden border border-venus/60 bg-sky/20 ui-pop-in" style={{ animationDelay: '95ms' }}>
             <video
               key={videoSrc || 'no-video'}
               ref={videoRef}
@@ -147,11 +153,13 @@ export default function ResultsView({
             </div>
           </div>
 
-          <SkeletonCanvas poseSeries={poseSeries} currentTime={currentTime} />
+          <div className="ui-pop-in" style={{ animationDelay: '130ms' }}>
+            <SkeletonCanvas poseSeries={poseSeries} currentTime={currentTime} />
+          </div>
         </div>
       </section>
 
-      <section className="lg:col-span-4 rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-3 sm:p-4 bg-milkyway h-full flex flex-col">
+      <section className="lg:col-span-4 rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-3 sm:p-4 bg-milkyway h-full flex flex-col ui-pop-in" style={{ animationDelay: '70ms' }}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display font-extrabold text-planetary text-lg sm:text-xl">Graphs</h2>
           <span className="w-[78px] h-[20px]" aria-hidden="true" />
@@ -159,32 +167,36 @@ export default function ResultsView({
         <hr className="my-2 sm:my-3 border-planetary/50" />
 
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-meteor/50 px-3 py-2 border border-planetary/25">
+          <div className="flex flex-wrap gap-x-3 gap-y-1 rounded-lg bg-meteor/50 px-3 py-2 border border-planetary/25 ui-pop-in" style={{ animationDelay: '120ms' }}>
             {STAGE_ORDER.map((key) => (
-              <div key={key} className="flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: STAGE_CONFIG[key].color }} />
+              <div key={key} className="flex items-center gap-1 transition-colors duration-200">
+                <span className="w-2 h-2 rounded-full transition-all duration-200" style={{ backgroundColor: STAGE_CONFIG[key].color }} />
                 <span className="text-xs text-universe/80 font-body">{STAGE_CONFIG[key].label}</span>
               </div>
             ))}
           </div>
 
-          <div className="flex items-center gap-2 rounded-xl border border-planetary/40 bg-meteor/70 p-1.5 sm:ml-auto">
+          <div className="flex items-center gap-2 rounded-xl border border-planetary/40 bg-meteor/70 p-1.5 sm:ml-auto ui-pop-in" style={{ animationDelay: '160ms' }}>
             <span className="px-1 text-xs font-display font-semibold text-galaxy/80">Filter</span>
             <PhaseToggleBar activePhase={chartsPhase} onPhaseSelect={setChartsPhase} showAll={true} />
           </div>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5 flex-1">
-          {GRAPHS.map((graph) => (
+          {GRAPHS.map((graph, index) => (
             missingSeries(chartSeries, graph.dataKey) ? (
-              <div key={graph.id} className="bg-white rounded-2xl border border-venus/40 p-4 shadow-sm min-h-[216px] h-full flex flex-col">
+              <div
+                key={graph.id}
+                className="bg-white rounded-2xl border border-venus/40 p-4 shadow-sm min-h-[216px] h-full flex flex-col ui-pop-in"
+                style={{ animationDelay: `${180 + index * 50}ms` }}
+              >
                 <h3 className="font-display font-semibold text-galaxy text-sm mb-3">{graph.title}</h3>
                 <div className="flex-1 rounded-xl border border-dashed border-planetary/30 bg-meteor/40 flex items-center justify-center">
                   <span className="text-xs font-body text-universe/90">Missing feature data</span>
                 </div>
               </div>
             ) : (
-              <div key={graph.id} className="h-full">
+              <div key={graph.id} className="h-full ui-pop-in" style={{ animationDelay: `${180 + index * 50}ms` }}>
                 <FallChart
                   title={graph.title}
                   dataKey={graph.dataKey}
@@ -203,4 +215,3 @@ export default function ResultsView({
     </>
   )
 }
-

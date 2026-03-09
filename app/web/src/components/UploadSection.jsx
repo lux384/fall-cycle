@@ -1,4 +1,4 @@
-﻿import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import ProcessingOverlay from './ProcessingOverlay'
 
 const ACCEPTED_TYPES = ['video/mp4', 'video/avi', 'video/quicktime', 'video/webm', 'video/x-msvideo']
@@ -15,6 +15,7 @@ export default function UploadPanel({
   const inputRef = useRef(null)
   const [dragging, setDragging] = useState(false)
   const [error, setError] = useState('')
+  const [acceptedFlash, setAcceptedFlash] = useState(false)
 
   const hasPreview = Boolean(preview?.file && preview?.src)
 
@@ -29,8 +30,17 @@ export default function UploadPanel({
   }, [])
 
   const handleFile = useCallback((file) => {
-    if (validate(file)) onFileSelected(file)
+    if (validate(file)) {
+      setAcceptedFlash(true)
+      onFileSelected(file)
+    }
   }, [onFileSelected, validate])
+
+  useEffect(() => {
+    if (!acceptedFlash) return undefined
+    const timer = setTimeout(() => setAcceptedFlash(false), 420)
+    return () => clearTimeout(timer)
+  }, [acceptedFlash])
 
   const onDrop = useCallback((event) => {
     event.preventDefault()
@@ -51,16 +61,17 @@ export default function UploadPanel({
     <section className="rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-3 sm:p-4 h-full bg-milkyway grid grid-rows-[auto_auto_1fr_auto] gap-3">
       <h2 className="font-display font-extrabold text-planetary text-lg sm:text-xl">Analyze your Fall</h2>
       <hr className="border-planetary/50" />
-    
+
       <div
-      className={`relative rounded-xl border-2 border-dashed transition-all ${isProcessing ? 'cursor-default' : 'cursor-pointer'}
+        className={`relative rounded-xl border-2 border-dashed transition-all duration-300 ${isProcessing ? 'cursor-default' : 'cursor-pointer'}
         ${dragging ? 'dropzone-active border-planetary bg-sky' : 'border-venus/60 bg-meteor/50 hover:border-planetary/60 hover:bg-sky/30'}
+        ${acceptedFlash ? 'dropzone-accepted' : ''}
         ${isProcessing ? 'p-0' : hasPreview ? 'p-3' : 'p-6 sm:p-8'}
         h-full flex items-center justify-center overflow-hidden`}
-      onDrop={isProcessing ? undefined : onDrop}
-      onDragOver={isProcessing ? undefined : onDragOver}
-      onDragLeave={isProcessing ? undefined : onDragLeave}
-      onClick={isProcessing ? undefined : () => inputRef.current?.click()}
+        onDrop={isProcessing ? undefined : onDrop}
+        onDragOver={isProcessing ? undefined : onDragOver}
+        onDragLeave={isProcessing ? undefined : onDragLeave}
+        onClick={isProcessing ? undefined : () => inputRef.current?.click()}
       >
         <input
           ref={inputRef}
@@ -75,7 +86,7 @@ export default function UploadPanel({
         />
 
         {hasPreview && isProcessing ? (
-          <div className="absolute inset-0 z-0 pointer-events-none bg-galaxy/20">
+          <div className="absolute inset-0 z-0 pointer-events-none bg-galaxy/20 ui-pop-in">
             <video
               key={preview.src}
               src={preview.src}
@@ -89,7 +100,7 @@ export default function UploadPanel({
             />
           </div>
         ) : hasPreview ? (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-3">
+          <div className="w-full h-full flex flex-col items-center justify-center gap-3 ui-pop-in">
             <div className="h-[1in] sm:h-[3in] min-h-[8rem] max-h-full flex items-center justify-center">
               <video
                 key={preview.src}
@@ -113,7 +124,7 @@ export default function UploadPanel({
                   event.stopPropagation()
                   onFileSelected(null)
                 }}
-                className="ml-1 text-universe hover:text-galaxy transition-colors text-base leading-none"
+                className="ml-1 text-universe hover:text-galaxy transition-colors duration-200 text-base leading-none"
                 aria-label="Remove file"
                 disabled={isProcessing}
               >
@@ -122,7 +133,7 @@ export default function UploadPanel({
             </div>
           </div>
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-3 pointer-events-none">
+          <div className="w-full h-full flex flex-col items-center justify-center gap-3 pointer-events-none ui-pop-in">
             <div className="w-12 h-12 rounded-full bg-sky flex items-center justify-center">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-6 h-6 text-planetary">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
@@ -150,9 +161,9 @@ export default function UploadPanel({
           <button
             onClick={onProcess}
             disabled={!hasPreview || isProcessing}
-            className={`px-6 py-2.5 rounded-full font-display font-semibold text-sm transition-all
+            className={`px-6 py-2.5 rounded-full font-display font-semibold text-sm transition-all duration-200
               ${hasPreview && !isProcessing
-                ? 'bg-planetary text-white hover:bg-galaxy shadow-md shadow-planetary/30 hover:shadow-galaxy/30 active:scale-95'
+                ? 'bg-planetary text-white hover:bg-galaxy shadow-md shadow-planetary/30 hover:shadow-galaxy/30 hover:-translate-y-0.5 active:scale-95'
                 : 'bg-meteor text-universe/50 cursor-not-allowed'}
             `}
           >

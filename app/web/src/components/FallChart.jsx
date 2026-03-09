@@ -60,12 +60,12 @@ export default function FallChart({ title, dataKey, unit, color, data = [], stag
   }, [currentTime, filteredData])
 
   return (
-    <div className="bg-white rounded-2xl border border-venus/40 p-4 shadow-sm min-h-[216px] h-full">
+    <div className="bg-white rounded-2xl border border-venus/40 p-4 shadow-sm min-h-[216px] h-full transition-all duration-300 ui-pop-in">
       <div className="mb-2 flex items-center gap-2">
         <h3 className="font-display font-semibold text-galaxy text-sm">{title}</h3>
         {metricDescription && (
           <span
-            className="inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-planetary/40 text-[10px] font-display font-bold text-planetary"
+            className="inline-flex h-4 min-w-4 items-center justify-center rounded-full border border-planetary/40 text-[10px] font-display font-bold text-planetary transition-colors duration-200"
             title={metricDescription}
           >
             i
@@ -107,7 +107,7 @@ export default function FallChart({ title, dataKey, unit, color, data = [], stag
               x1={stage.start}
               x2={stage.end}
               fill={STAGE_CONFIG[stage.key]?.color || color}
-              fillOpacity={0.06}
+              fillOpacity={0.08}
             />
           ))}
 
@@ -119,6 +119,9 @@ export default function FallChart({ title, dataKey, unit, color, data = [], stag
             fill={`url(#grad-${dataKey})`}
             dot={false}
             activeDot={{ r: 4, fill: color }}
+            isAnimationActive={true}
+            animationDuration={260}
+            animationEasing="ease-out"
           />
 
           {indicatorTime != null && (

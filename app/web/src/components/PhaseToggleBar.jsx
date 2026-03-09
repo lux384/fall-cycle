@@ -1,4 +1,4 @@
-﻿import { STAGE_CONFIG, STAGE_ORDER } from '../stageConfig'
+import { STAGE_CONFIG, STAGE_ORDER } from '../stageConfig'
 
 export default function PhaseToggleBar({ activePhase, onPhaseSelect, showAll = true }) {
   return (
@@ -6,11 +6,11 @@ export default function PhaseToggleBar({ activePhase, onPhaseSelect, showAll = t
       {showAll && (
         <button
           onClick={() => onPhaseSelect('all')}
-          className={`px-2.5 py-1 rounded-lg border text-xs font-display font-semibold transition-all
-            ${activePhase === 'all'
-              ? 'bg-planetary text-milkyway border-planetary'
-              : 'bg-white/80 text-universe border-planetary/40 hover:text-galaxy hover:border-planetary'}
-          `}
+          className={`px-2.5 py-1 rounded-lg border text-xs font-display font-semibold transition-all duration-200 active:scale-95 ${
+            activePhase === 'all'
+              ? 'bg-planetary text-milkyway border-planetary shadow-sm shadow-planetary/35'
+              : 'bg-white/80 text-universe border-planetary/40 hover:text-galaxy hover:border-planetary hover:-translate-y-0.5'
+          }`}
         >
           All
         </button>
@@ -24,11 +24,11 @@ export default function PhaseToggleBar({ activePhase, onPhaseSelect, showAll = t
           <button
             key={key}
             onClick={() => onPhaseSelect(key)}
-            className={`px-2.5 py-1 rounded-lg border text-xs font-display font-semibold transition-all
-              ${isActive
-                ? 'border-planetary'
-                : 'bg-white/80 text-universe border-planetary/40 hover:text-galaxy hover:border-planetary'}
-            `}
+            className={`px-2.5 py-1 rounded-lg border text-xs font-display font-semibold transition-all duration-200 active:scale-95 ${
+              isActive
+                ? 'border-planetary shadow-sm shadow-planetary/30'
+                : 'bg-white/80 text-universe border-planetary/40 hover:text-galaxy hover:border-planetary hover:-translate-y-0.5'
+            }`}
             style={isActive ? { backgroundColor: stage.color, color: '#FFF9F0' } : {}}
           >
             {key}
@@ -38,4 +38,3 @@ export default function PhaseToggleBar({ activePhase, onPhaseSelect, showAll = t
     </div>
   )
 }
-
