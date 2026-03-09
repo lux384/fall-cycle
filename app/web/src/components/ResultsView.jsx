@@ -7,11 +7,11 @@ import SkeletonCanvas from './SkeletonCanvas'
 import { getInstabilityAtTime, getStageByTime, STAGE_CONFIG, STAGE_ORDER } from '../stageConfig'
 
 const GRAPHS = [
-  { id: 'theta', title: 'Trunk Deflection', dataKey: 'thetaDeg', unit: 'deg', color: '#F9B94E' },
+  { id: 'theta', title: 'Trunk Deflection (θ)', dataKey: 'thetaDeg', unit: '°', color: '#F9B94E' },
   { id: 'whr', title: 'WHR', dataKey: 'whr', unit: '', color: '#7CCBA2' },
   { id: 'vc', title: 'Centroid Velocity', dataKey: 'vc', unit: '', color: '#F28E2B' },
-  { id: 'mean-g', title: 'Gradient Magnitude', dataKey: 'meanG', unit: '', color: '#334EAC' },
-  { id: 'sigma2g', title: 'Gradient Variance', dataKey: 'sigma2G', unit: '', color: '#7096D1' },
+  { id: 'mean-g', title: 'Gradient Magnitude (|∇I|)', dataKey: 'meanG', unit: '', color: '#334EAC' },
+  { id: 'sigma2g', title: 'Gradient Variance (σ²)', dataKey: 'sigma2G', unit: '', color: '#7096D1' },
 ]
 
 function missingSeries(data, key) {
@@ -56,30 +56,34 @@ export default function ResultsView({
         <hr className="my-2 sm:my-3 border-planetary/50" />
 
         <div className="mb-3">
-          <div className="w-full grid grid-cols-1 md:grid-cols-[auto_auto_minmax(16rem,1fr)] items-center gap-2">
-            <div className="h-11 flex items-center gap-2 rounded-lg border border-planetary/40 bg-meteor/70 px-3">
-              <span className="text-[11px] font-display font-semibold text-galaxy/80">STAGE:</span>
-              <span className="text-xs font-display font-bold text-planetary">{currentStage?.label || 'Unknown'}</span>
-              {currentStageConfig && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: currentStageConfig.color }} />}
+          <div className="w-full grid grid-cols-1 md:grid-cols-2 items-center gap-2">
+            <div className="h-11 grid grid-cols-[12rem_minmax(0,1fr)] items-center min-w-0">
+              <div className="flex items-center gap-2 whitespace-nowrap justify-self-start">
+                <span className="text-[11px] font-display font-semibold text-galaxy/80">STAGE:</span>
+                <span className="text-xs font-display font-bold text-planetary">{currentStage?.label || 'Unknown'}</span>
+                {currentStageConfig && <span className="h-2 w-2 rounded-full" style={{ backgroundColor: currentStageConfig.color }} />}
+              </div>
+              <div className="w-[12.5rem] max-w-full justify-self-start">
+                <InstabilityMeter value={instability} />
+              </div>
             </div>
-            <div className="h-11 flex items-center rounded-lg border border-planetary/40 bg-meteor/70 px-3">
-              <InstabilityMeter value={instability} />
-            </div>
-            <div className="h-11 flex items-center gap-2 min-w-0 rounded-lg border border-planetary/40 bg-meteor/70 px-3">
-              <span className="px-1 text-xs font-display font-semibold text-galaxy/80">Temporal</span>
-              <div className="flex-1 min-w-0">
-              <SegmentedTimeline
-                stages={stages}
-                onSeek={(targetTime) => {
-                  if (videoRef.current) {
-                    videoRef.current.currentTime = targetTime
-                    videoRef.current.play()
-                  }
-                  onSeek(targetTime)
-                }}
-                activeStageKey={currentStage?.key}
-                compact={true}
-              />
+            <div className="h-11 flex items-center justify-end min-w-0">
+              <div className="w-full max-w-[26rem] flex items-center gap-2 min-w-0">
+                <span className="px-1 text-xs font-display font-semibold text-galaxy/80 whitespace-nowrap">Temporal</span>
+                <div className="flex-1 min-w-0">
+                  <SegmentedTimeline
+                    stages={stages}
+                    onSeek={(targetTime) => {
+                      if (videoRef.current) {
+                        videoRef.current.currentTime = targetTime
+                        videoRef.current.play()
+                      }
+                      onSeek(targetTime)
+                    }}
+                    activeStageKey={currentStage?.key}
+                    compact={true}
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -88,10 +92,13 @@ export default function ResultsView({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           <div className="relative rounded-xl overflow-hidden border border-venus/60 bg-sky/20">
             <video
+              key={videoSrc || 'no-video'}
               ref={videoRef}
               src={videoSrc}
               className="w-full aspect-video object-cover"
               controls
+              preload="metadata"
+              playsInline
               onTimeUpdate={onTimeUpdate}
               onLoadedMetadata={onLoadedMetadata}
             />

@@ -11,11 +11,15 @@ const POLL_INTERVAL_MS = 1000
 const POLL_TIMEOUT_MS = 3 * 60 * 1000
 
 const LABEL_TO_STAGE_KEY = {
+  n: 'N',
+  normalactivity: 'N',
   normal: 'N',
-  'pre-fall': 'PF',
+  pf: 'PF',
   prefall: 'PF',
+  prefalling: 'PF',
+  f: 'F',
   fall: 'F',
-  'post-fall': 'PO',
+  po: 'PO',
   postfall: 'PO',
 }
 
@@ -34,10 +38,17 @@ function toFiniteNumber(value) {
 }
 
 function normalizeStageKey(rawKey, rawLabel) {
-  const upperKey = typeof rawKey === 'string' ? rawKey.trim().toUpperCase() : ''
+  const rawKeyText = typeof rawKey === 'string' ? rawKey.trim() : ''
+  const rawLabelText = typeof rawLabel === 'string' ? rawLabel.trim() : ''
+
+  const upperKey = rawKeyText.toUpperCase()
   if (upperKey && STAGE_CONFIG[upperKey]) return upperKey
-  const label = typeof rawLabel === 'string' ? rawLabel.trim().toLowerCase() : ''
-  return LABEL_TO_STAGE_KEY[label] || null
+
+  const normalizedKeyToken = rawKeyText.toLowerCase().replace(/[^a-z]/g, '')
+  const normalizedLabelToken = rawLabelText.toLowerCase().replace(/[^a-z]/g, '')
+  if (LABEL_TO_STAGE_KEY[normalizedKeyToken]) return LABEL_TO_STAGE_KEY[normalizedKeyToken]
+  if (LABEL_TO_STAGE_KEY[normalizedLabelToken]) return LABEL_TO_STAGE_KEY[normalizedLabelToken]
+  return null
 }
 
 function normalizeTimeline(timeline) {

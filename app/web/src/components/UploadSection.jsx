@@ -18,7 +18,7 @@ export default function UploadPanel({
 
   const hasPreview = Boolean(preview?.file && preview?.src)
 
-  const validate = (file) => {
+  const validate = useCallback((file) => {
     if (!file) return false
     if (ACCEPTED_TYPES.includes(file.type) || /\.(mp4|avi|mov|webm)$/i.test(file.name)) {
       setError('')
@@ -26,21 +26,22 @@ export default function UploadPanel({
     }
     setError('Unsupported format. Please upload MP4, AVI, MOV, or WEBM.')
     return false
-  }
+  }, [])
 
-  const handleFile = (file) => {
+  const handleFile = useCallback((file) => {
     if (validate(file)) onFileSelected(file)
-  }
+  }, [onFileSelected, validate])
 
   const onDrop = useCallback((event) => {
     event.preventDefault()
     setDragging(false)
     const file = event.dataTransfer.files?.[0]
     if (file) handleFile(file)
-  }, [])
+  }, [handleFile])
 
   const onDragOver = (event) => {
     event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
     setDragging(true)
   }
 
@@ -66,13 +67,17 @@ export default function UploadPanel({
           type="file"
           accept={ACCEPTED_EXT}
           className="hidden"
-          onChange={(event) => handleFile(event.target.files?.[0])}
+          onChange={(event) => {
+            handleFile(event.target.files?.[0])
+            event.target.value = ''
+          }}
           disabled={isProcessing}
         />
 
         {hasPreview && isProcessing ? (
           <div className="absolute inset-0 z-0 pointer-events-none bg-galaxy/20">
             <video
+              key={preview.src}
               src={preview.src}
               className="w-full h-full object-cover"
               controls={false}
@@ -80,18 +85,20 @@ export default function UploadPanel({
               loop
               muted
               playsInline
-              preload="auto"
+              preload="metadata"
             />
           </div>
         ) : hasPreview ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-3">
             <div className="h-[1in] sm:h-[3in] min-h-[8rem] max-h-full flex items-center justify-center">
               <video
+                key={preview.src}
                 src={preview.src}
                 className="w-full h-full object-contain rounded-lg border border-venus/60 bg-sky/20"
                 controls={false}
                 muted
                 playsInline
+                preload="metadata"
               />
             </div>
             <div className="flex items-center gap-2 bg-sky rounded-full px-3 py-1">
