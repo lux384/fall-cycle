@@ -14,9 +14,27 @@ const GRAPHS = [
   { id: 'sigma2g', title: 'Gradient Variance (sigma^2)', dataKey: 'sigma2G', unit: '', color: '#7096D1' },
 ]
 
+const FEATURE_CARDS = [
+  { id: 'trunkDeflection', label: 'Trunk Deflection', dataKey: 'thetaDeg', threshold: 45, unit: 'deg' },
+  { id: 'whr', label: 'WHR', dataKey: 'whr', threshold: 1.8, unit: '' },
+  { id: 'centroidVelocity', label: 'Centroid Velocity', dataKey: 'vc', threshold: 0.25, unit: '' },
+  { id: 'gradientMagnitude', label: 'Gradient Magnitude', dataKey: 'meanG', threshold: 0.006, unit: '' },
+  { id: 'gradientVariance', label: 'Gradient Variance', dataKey: 'sigma2G', threshold: 0.000003, unit: '' },
+]
+
 function missingSeries(data, key) {
   if (!Array.isArray(data) || !data.length) return true
   return !data.some((row) => Number.isFinite(Number(row?.[key])))
+}
+
+function formatFeatureValue(value, unit = '') {
+  if (!Number.isFinite(Number(value))) return '-'
+  const numericValue = Number(value)
+  const absValue = Math.abs(numericValue)
+  const asText = absValue > 0 && absValue < 0.001
+    ? numericValue.toExponential(2)
+    : new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 }).format(numericValue)
+  return unit === 'deg' ? `${asText}\u00B0` : asText
 }
 
 export default function ResultsView({
@@ -40,6 +58,26 @@ export default function ResultsView({
   const currentStage = useMemo(() => getStageByTime(stages, currentTime), [stages, currentTime])
   const instability = useMemo(() => getInstabilityAtTime(instabilitySeries, currentTime), [instabilitySeries, currentTime])
   const currentStageConfig = currentStage ? STAGE_CONFIG[currentStage.key] : null
+  const featureSummary = useMemo(() => {
+    if (!Array.isArray(chartSeries) || !chartSeries.length) return null
+
+    const summary = FEATURE_CARDS.map((feature) => {
+      const values = chartSeries
+        .map((row) => Number(row?.[feature.dataKey]))
+        .filter((value) => Number.isFinite(value))
+
+      if (!values.length) {
+        return { ...feature, mean: null, peak: null }
+      }
+
+      const total = values.reduce((acc, value) => acc + value, 0)
+      const peak = values.reduce((max, value) => (value > max ? value : max), values[0])
+      return { ...feature, mean: total / values.length, peak }
+    })
+
+    const hasAnyData = summary.some((item) => item.mean != null)
+    return hasAnyData ? summary : null
+  }, [chartSeries])
 
   useEffect(() => {
     const video = videoRef.current
@@ -212,6 +250,39 @@ export default function ResultsView({
           ))}
         </div>
       </section>
+
+      <section className="lg:col-span-4 rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-3 sm:p-4 bg-milkyway h-full flex flex-col ui-pop-in" style={{ animationDelay: '90ms' }}>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display font-extrabold text-planetary text-lg sm:text-xl">Feature Summary</h2>
+          <span className="w-[78px] h-[20px]" aria-hidden="true" />
+        </div>
+        <hr className="my-2 sm:my-3 border-planetary/50" />
+
+        {featureSummary ? (
+          <div className="feature-summary-grid">
+            {featureSummary.map((feature, index) => (
+              <article
+                key={feature.id}
+                className="feature-summary-card ui-pop-in"
+                style={{ animationDelay: `${120 + index * 45}ms` }}
+              >
+                <h3 className="feature-summary-name">{feature.label}</h3>
+                <p className="feature-summary-main">{formatFeatureValue(feature.mean, feature.unit)}</p>
+                <div className="feature-summary-meta">
+                  <p>Peak: {formatFeatureValue(feature.peak, feature.unit)}</p>
+                  <p>Threshold: {formatFeatureValue(feature.threshold, feature.unit)}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-planetary/35 bg-meteor/40 px-4 py-6 text-center">
+            <p className="font-display font-semibold text-planetary text-base">No features computed yet.</p>
+            <p className="text-sm font-body text-universe/90 mt-1">Upload and process a video to generate feature statistics.</p>
+          </div>
+        )}
+      </section>
     </>
   )
 }
+
