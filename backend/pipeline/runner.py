@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from .features import extract_features_from_pose_df
-from .inference import StageModel, compute_instability
+from .inference import StageModel, compute_instability_components
 from .pose import extract_pose_dataframe
 from .postprocess import build_api_payload
 
@@ -30,13 +31,25 @@ def _feature_non_zero_pct(features_df: pd.DataFrame, col: str) -> float:
 
 
 def run_inference(video_path: Path, stage_model: StageModel, progress_cb=None) -> dict:
+    total_start = time.perf_counter()
+    diagnostics: dict[str, object] = {
+        "video_path": str(video_path),
+    }
+
     if progress_cb:
         progress_cb(0.15)
-    pose_df, fps = extract_pose_dataframe(video_path)
+    pose_start = time.perf_counter()
+    pose_df, fps, video_metadata = extract_pose_dataframe(video_path)
+    diagnostics["pose_extraction_ms"] = (time.perf_counter() - pose_start) * 1000.0
+    diagnostics["video_metadata"] = video_metadata
 
     if progress_cb:
         progress_cb(0.50)
+    feature_start = time.perf_counter()
     features_df = extract_features_from_pose_df(pose_df, fps)
+    diagnostics["feature_extraction_ms"] = (time.perf_counter() - feature_start) * 1000.0
+    diagnostics["pose_rows"] = int(len(pose_df))
+    diagnostics["feature_rows"] = int(len(features_df))
 
     valid_landmark_pct = _landmark_validity_pct(pose_df)
     theta_nz = _feature_non_zero_pct(features_df, "theta_deg")
@@ -63,7 +76,10 @@ def run_inference(video_path: Path, stage_model: StageModel, progress_cb=None) -
         progress_cb(0.75)
 
     # New: frame-level probabilities from sliding windows
+    inference_start = time.perf_counter()
     frame_probs = stage_model.predict_frame_probs(features_df)
+    diagnostics["sequence_inference_ms"] = (time.perf_counter() - inference_start) * 1000.0
+    diagnostics["sequence_diagnostics"] = dict(stage_model.last_predict_diagnostics)
 
     # Keep clip-level probability for backward compatibility / overall stage
     if len(frame_probs) > 0:
@@ -74,10 +90,14 @@ def run_inference(video_path: Path, stage_model: StageModel, progress_cb=None) -
         clip_probs = stage_model.predict_clip_probs(features_df)
         frame_labels = []
 
-    instability = compute_instability(features_df)
+    instability_start = time.perf_counter()
+    instability, instability_components, instability_baseline = compute_instability_components(features_df)
+    diagnostics["instability_ms"] = (time.perf_counter() - instability_start) * 1000.0
+    diagnostics["instability_baseline"] = instability_baseline
 
     if progress_cb:
         progress_cb(0.95)
+    postprocess_start = time.perf_counter()
     payload = build_api_payload(
         features_df=features_df,
         instability=instability,
@@ -86,5 +106,21 @@ def run_inference(video_path: Path, stage_model: StageModel, progress_cb=None) -
         frame_labels=frame_labels,
         class_order=stage_model.class_order,
         pose_df=pose_df,
+        diagnostics=diagnostics,
+        instability_components=instability_components,
+    )
+    diagnostics["postprocess_ms"] = (time.perf_counter() - postprocess_start) * 1000.0
+    diagnostics["total_backend_pipeline_ms"] = (time.perf_counter() - total_start) * 1000.0
+    if payload.get("debug"):
+        payload["debug"]["diagnostics"] = diagnostics
+
+    print(
+        "[PIPELINE TIMING] "
+        f"total_ms={diagnostics['total_backend_pipeline_ms']:.2f} "
+        f"pose_ms={diagnostics['pose_extraction_ms']:.2f} "
+        f"feature_ms={diagnostics['feature_extraction_ms']:.2f} "
+        f"inference_ms={diagnostics['sequence_inference_ms']:.2f} "
+        f"instability_ms={diagnostics['instability_ms']:.2f} "
+        f"postprocess_ms={diagnostics['postprocess_ms']:.2f}"
     )
     return payload

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 
 const CONNECTIONS = [
   [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
@@ -6,23 +6,92 @@ const CONNECTIONS = [
   [24, 26], [26, 28], [27, 31], [28, 32],
 ]
 
-function findNearestPose(poseSeries, currentTime) {
-  if (!poseSeries?.length) return null
-  let best = poseSeries[0]
-  let bestDist = Math.abs(best.t - currentTime)
-  for (let i = 1; i < poseSeries.length; i += 1) {
-    const d = Math.abs(poseSeries[i].t - currentTime)
-    if (d < bestDist) {
-      best = poseSeries[i]
-      bestDist = d
+function findNearestPoseIndex(poseSeries, currentTime) {
+  if (!poseSeries?.length) return -1
+  let low = 0
+  let high = poseSeries.length - 1
+
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2)
+    const t = poseSeries[mid].t
+    if (t < currentTime) {
+      low = mid + 1
+    } else if (t > currentTime) {
+      high = mid - 1
+    } else {
+      return mid
     }
   }
-  return best
+
+  const leftIndex = Math.max(0, high)
+  const rightIndex = Math.min(poseSeries.length - 1, low)
+  const left = poseSeries[leftIndex]
+  const right = poseSeries[rightIndex]
+  return Math.abs(left.t - currentTime) <= Math.abs(right.t - currentTime) ? leftIndex : rightIndex
 }
 
-export default function SkeletonCanvas({ poseSeries, currentTime = 0 }) {
+function SkeletonCanvas({ poseSeries, currentTime = 0 }) {
   const canvasRef = useRef(null)
-  const currentPose = useMemo(() => findNearestPose(poseSeries, currentTime), [poseSeries, currentTime])
+  const containerRef = useRef(null)
+  const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 })
+  const currentPoseIndex = useMemo(() => findNearestPoseIndex(poseSeries, currentTime), [poseSeries, currentTime])
+  const currentPose = currentPoseIndex >= 0 ? poseSeries[currentPoseIndex] : null
+
+  useEffect(() => {
+    const element = containerRef.current
+    if (!element) return undefined
+
+    const updateSize = () => {
+      const rect = element.getBoundingClientRect()
+      const width = Math.round(rect.width)
+      const height = Math.round(rect.height)
+      setCanvasSize((prev) => (
+        prev.width === width && prev.height === height ? prev : { width, height }
+      ))
+    }
+
+    updateSize()
+    const rafId = requestAnimationFrame(updateSize)
+
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateSize)
+      return () => {
+        cancelAnimationFrame(rafId)
+        window.removeEventListener('resize', updateSize)
+      }
+    }
+
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0]
+      if (!entry) return
+      const width = Math.round(entry.contentRect.width)
+      const height = Math.round(entry.contentRect.height)
+      setCanvasSize((prev) => (
+        prev.width === width && prev.height === height ? prev : { width, height }
+      ))
+    })
+
+    observer.observe(element)
+    window.addEventListener('resize', updateSize)
+    return () => {
+      cancelAnimationFrame(rafId)
+      observer.disconnect()
+      window.removeEventListener('resize', updateSize)
+    }
+  }, [])
+
+  useEffect(() => {
+    const element = containerRef.current
+    if (!element) return
+    const rect = element.getBoundingClientRect()
+    const width = Math.round(rect.width)
+    const height = Math.round(rect.height)
+    if (width && height) {
+      setCanvasSize((prev) => (
+        prev.width === width && prev.height === height ? prev : { width, height }
+      ))
+    }
+  }, [poseSeries?.length, currentTime])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -30,8 +99,10 @@ export default function SkeletonCanvas({ poseSeries, currentTime = 0 }) {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    const width = canvas.clientWidth
-    const height = canvas.clientHeight
+    const liveRect = containerRef.current?.getBoundingClientRect()
+    const width = Math.round(liveRect?.width || canvasSize.width)
+    const height = Math.round(liveRect?.height || canvasSize.height)
+    if (!width || !height) return
     canvas.width = width
     canvas.height = height
 
@@ -64,7 +135,7 @@ export default function SkeletonCanvas({ poseSeries, currentTime = 0 }) {
       ctx.arc(x, y, 2.8, 0, Math.PI * 2)
       ctx.fill()
     }
-  }, [currentPose])
+  }, [canvasSize.height, canvasSize.width, currentPose])
 
   if (!poseSeries?.length) {
     return (
@@ -77,7 +148,7 @@ export default function SkeletonCanvas({ poseSeries, currentTime = 0 }) {
   }
 
   return (
-    <div className="relative rounded-xl overflow-hidden border border-venus/60 bg-black aspect-video">
+    <div ref={containerRef} className="relative rounded-xl overflow-hidden border border-venus/60 bg-black aspect-video">
       <canvas ref={canvasRef} className="w-full h-full block" />
       <div className="absolute left-2 top-2 rounded-full bg-milkyway/90 px-2 py-0.5 text-[10px] sm:text-xs font-body text-galaxy">
         Skeleton View
@@ -85,4 +156,6 @@ export default function SkeletonCanvas({ poseSeries, currentTime = 0 }) {
     </div>
   )
 }
+
+export default memo(SkeletonCanvas)
 

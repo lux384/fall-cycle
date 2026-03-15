@@ -11,6 +11,7 @@ class JobState:
     progress: float = 0.0
     message: str = ""
     result: dict[str, Any] | None = None
+    meta: dict[str, Any] = field(default_factory=dict)
 
 
 RUNS: dict[str, JobState] = {}

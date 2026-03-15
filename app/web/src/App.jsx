@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import AboutPanel from './components/AboutPanel'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import FallClassificationCards from './components/ClassificationCards'
 import Navbar from './components/Navbar'
-import ResultsView from './components/ResultsView'
 import UploadPanel from './components/UploadSection'
 import { DEFAULT_STAGES, getStageByTime, makeDummyInstabilitySeries, STAGE_CONFIG } from './stageConfig'
 import { getUnplayableVideoMessage, isBrowserPlayableVideo } from './videoSupport'
+
+const AboutPanel = lazy(() => import('./components/AboutPanel'))
+const ResultsView = lazy(() => import('./components/ResultsView'))
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 const POLL_INTERVAL_MS = 1000
@@ -145,6 +146,8 @@ export default function App() {
   const activeProcessIdRef = useRef(0)
   const preview = useMemo(() => ({ file, src: videoSrc }), [file, videoSrc])
   const currentStage = useMemo(() => getStageByTime(stages, currentTime), [stages, currentTime])
+  const handleCurrentTimeChange = useCallback((nextTime) => setCurrentTime(nextTime), [])
+  const handleSeek = useCallback((targetTime) => setCurrentTime(targetTime), [])
 
   useEffect(() => {
     return () => {
@@ -180,6 +183,7 @@ export default function App() {
 
   const handleProcess = async () => {
     if (!file || !videoSrc || mode === 'processing') return
+    const totalStart = performance.now()
     const processId = Date.now()
     activeProcessIdRef.current = processId
     setApiError('')
@@ -193,16 +197,21 @@ export default function App() {
     try {
       const uploadForm = new FormData()
       uploadForm.append('video', file)
+      const uploadStart = performance.now()
       const uploadResponse = await fetch(`${API_BASE_URL}/api/v1/upload`, { method: 'POST', body: uploadForm })
+      const uploadMs = performance.now() - uploadStart
       const uploadPayload = await uploadResponse.json().catch(() => ({}))
       if (!uploadResponse.ok || uploadPayload?.status === 'error') throw new Error(parseApiError(uploadPayload, 'Upload failed.'))
       const runId = uploadPayload?.run_id
       if (!runId) throw new Error('Upload succeeded but no run_id was returned.')
 
       const startedAt = Date.now()
+      const pollStart = performance.now()
+      let pollCount = 0
       let inferencePayload = null
       while (Date.now() - startedAt <= POLL_TIMEOUT_MS) {
         if (activeProcessIdRef.current !== processId) return
+        pollCount += 1
         const inferenceResponse = await fetch(`${API_BASE_URL}/api/v1/inference/${encodeURIComponent(runId)}`)
         const payload = await inferenceResponse.json().catch(() => ({}))
         if (!inferenceResponse.ok) throw new Error(parseApiError(payload, 'Failed to fetch inference result.'))
@@ -215,10 +224,12 @@ export default function App() {
       }
       if (!inferencePayload) throw new Error('Inference timed out. Please try again.')
 
+      const normalizeStart = performance.now()
       const normalizedStages = normalizeTimeline(inferencePayload.timeline)
       const normalizedInstability = normalizeInstabilitySeries(inferencePayload.instability_series)
       const normalizedCharts = normalizeChartSeries(inferencePayload.time_index, inferencePayload.features)
       const normalizedPoseSeries = normalizePoseSeries(inferencePayload.debug)
+      const normalizeMs = performance.now() - normalizeStart
 
       if (!normalizedStages.length || !normalizedInstability.length || !normalizedCharts.length) {
         throw new Error('Inference response was incomplete. Please rerun inference.')
@@ -229,6 +240,17 @@ export default function App() {
       setChartSeries(normalizedCharts)
       setPoseSeries(normalizedPoseSeries)
       setMode('results')
+
+      console.info('[FRONTEND TIMING]', {
+        runId,
+        uploadMs: Number(uploadMs.toFixed(2)),
+        pollingWaitMs: Number((performance.now() - pollStart).toFixed(2)),
+        normalizeMs: Number(normalizeMs.toFixed(2)),
+        totalUserWaitMs: Number((performance.now() - totalStart).toFixed(2)),
+        pollCount,
+        backendDiagnostics: inferencePayload?.debug?.diagnostics || null,
+        apiTiming: inferencePayload?.debug?.api_timing || null,
+      })
     } catch (error) {
       setApiError(error instanceof Error ? error.message : 'Unable to process video.')
       setMode('upload')
@@ -257,7 +279,11 @@ export default function App() {
   return (
     <div className="min-h-screen bg-milkyway flex flex-col">
       <Navbar onAboutToggle={() => setAboutOpen((open) => !open)} onLogoClick={handleReset} />
-      <AboutPanel isOpen={aboutOpen} onClose={() => setAboutOpen(false)} />
+      {aboutOpen && (
+        <Suspense fallback={null}>
+          <AboutPanel isOpen={aboutOpen} onClose={() => setAboutOpen(false)} />
+        </Suspense>
+      )}
 
       <main className="flex-1 w-full max-w-[1440px] mx-auto px-2 sm:px-4 lg:px-6 py-2 sm:py-3">
         <div className="relative lg:min-h-[28rem]">
@@ -284,19 +310,26 @@ export default function App() {
               <div className="lg:col-span-1">
                 <FallClassificationCards variant="resultsQuarter" activeStageKey={currentStage?.key || null} />
               </div>
-              <ResultsView
-                videoSrc={videoSrc}
-                videoPlaybackError={videoPlaybackError}
-                poseSeries={poseSeries}
-                stages={stages}
-                instabilitySeries={instabilitySeries}
-                chartSeries={chartSeries}
-                currentTime={currentTime}
-                onCurrentTimeChange={setCurrentTime}
-                onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
-                onSeek={(targetTime) => setCurrentTime(targetTime)}
-                onReset={handleReset}
-              />
+              <Suspense
+                fallback={
+                  <section className="lg:col-span-3 rounded-2xl shadow-sm shadow-universe/10 border-2 border-planetary p-3 sm:p-4 bg-milkyway h-full flex items-center justify-center">
+                    <p className="text-sm font-body text-universe/90">Loading results...</p>
+                  </section>
+                }
+              >
+                <ResultsView
+                  videoSrc={videoSrc}
+                  videoPlaybackError={videoPlaybackError}
+                  poseSeries={poseSeries}
+                  stages={stages}
+                  instabilitySeries={instabilitySeries}
+                  chartSeries={chartSeries}
+                  currentTime={currentTime}
+                  onCurrentTimeChange={handleCurrentTimeChange}
+                  onSeek={handleSeek}
+                  onReset={handleReset}
+                />
+              </Suspense>
             </div>
           </div>
         </div>

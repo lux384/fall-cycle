@@ -64,8 +64,22 @@ export const FALL_CLASSIFICATION_CONTENT = [
 export function getStageByTime(stages, time) {
   if (!stages?.length) return null
   if (time < stages[0].start) return stages[0]
-  const hit = stages.find((stage) => time >= stage.start && time < stage.end)
-  return hit || stages[stages.length - 1]
+  let low = 0
+  let high = stages.length - 1
+
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2)
+    const stage = stages[mid]
+    if (time < stage.start) {
+      high = mid - 1
+    } else if (time >= stage.end) {
+      low = mid + 1
+    } else {
+      return stage
+    }
+  }
+
+  return stages[Math.min(low, stages.length - 1)] || stages[stages.length - 1]
 }
 
 export function formatVideoTime(seconds) {
@@ -89,9 +103,25 @@ export function makeDummyInstabilitySeries(totalSeconds = 11) {
 
 export function getInstabilityAtTime(series, time) {
   if (!series?.length) return 0
-  const nearest = series.reduce((best, point) => {
-    return Math.abs(point.t - time) < Math.abs(best.t - time) ? point : best
-  }, series[0])
-  return nearest.value
+  let low = 0
+  let high = series.length - 1
+
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2)
+    const point = series[mid]
+    if (point.t < time) {
+      low = mid + 1
+    } else if (point.t > time) {
+      high = mid - 1
+    } else {
+      return point.value
+    }
+  }
+
+  const left = series[Math.max(0, high)]
+  const right = series[Math.min(series.length - 1, low)]
+  if (!left) return right?.value ?? 0
+  if (!right) return left.value
+  return Math.abs(left.t - time) <= Math.abs(right.t - time) ? left.value : right.value
 }
 

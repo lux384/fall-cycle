@@ -195,6 +195,8 @@ def build_api_payload(
     frame_labels: list[str] | None = None,
     class_order: list[str] | None = None,
     pose_df: pd.DataFrame | None = None,
+    diagnostics: dict | None = None,
+    instability_components: dict[str, pd.Series] | None = None,
 ) -> dict:
     if features_df.empty:
         raise RuntimeError("No features were extracted from the video.")
@@ -264,6 +266,14 @@ def build_api_payload(
         }
     else:
         payload["debug"] = {"used_peak_fallback": used_peak_fallback}
+
+    if diagnostics:
+        payload["debug"]["diagnostics"] = diagnostics
+    if instability_components:
+        payload["debug"]["instability_components"] = {
+            key: series.astype(float).tolist()
+            for key, series in instability_components.items()
+        }
 
     if pose_df is not None and not pose_df.empty:
         pose_series = []
