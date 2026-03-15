@@ -15,11 +15,11 @@ const GRAPHS = [
 ]
 
 const FEATURE_CARDS = [
-  { id: 'trunkDeflection', label: 'Trunk Deflection', dataKey: 'thetaDeg', threshold: 45, unit: 'deg' },
-  { id: 'whr', label: 'WHR', dataKey: 'whr', threshold: 1.8, unit: '' },
-  { id: 'centroidVelocity', label: 'Centroid Velocity', dataKey: 'vc', threshold: 0.25, unit: '' },
-  { id: 'gradientMagnitude', label: 'Gradient Magnitude', dataKey: 'meanG', threshold: 0.006, unit: '' },
-  { id: 'gradientVariance', label: 'Gradient Variance', dataKey: 'sigma2G', threshold: 0.000003, unit: '' },
+  { id: 'trunkDeflection', label: 'Trunk Deflection', dataKey: 'thetaDeg', unit: 'deg' },
+  { id: 'whr', label: 'WHR', dataKey: 'whr', unit: '' },
+  { id: 'centroidVelocity', label: 'Centroid Velocity', dataKey: 'vc', unit: '' },
+  { id: 'gradientMagnitude', label: 'Gradient Magnitude', dataKey: 'meanG', unit: '' },
+  { id: 'gradientVariance', label: 'Gradient Variance', dataKey: 'sigma2G', unit: '' },
 ]
 
 function missingSeries(data, key) {
@@ -39,6 +39,7 @@ function formatFeatureValue(value, unit = '') {
 
 export default function ResultsView({
   videoSrc,
+  videoPlaybackError,
   poseSeries,
   stages,
   instabilitySeries,
@@ -175,17 +176,26 @@ export default function ResultsView({
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           <div className="relative rounded-xl overflow-hidden border border-venus/60 bg-sky/20 ui-pop-in" style={{ animationDelay: '95ms' }}>
-            <video
-              key={videoSrc || 'no-video'}
-              ref={videoRef}
-              src={videoSrc}
-              className="w-full aspect-video object-cover"
-              controls
-              preload="metadata"
-              playsInline
-              onTimeUpdate={onTimeUpdate}
-              onLoadedMetadata={onLoadedMetadata}
-            />
+            {videoPlaybackError ? (
+              <div className="w-full aspect-video bg-slate-500/80 flex items-center justify-center px-6 text-center">
+                <div>
+                  <p className="font-display font-semibold text-white text-sm">Raw video unavailable</p>
+                  <p className="text-xs font-body text-white/85 mt-2">{videoPlaybackError}</p>
+                </div>
+              </div>
+            ) : (
+              <video
+                key={videoSrc || 'no-video'}
+                ref={videoRef}
+                src={videoSrc}
+                className="w-full aspect-video object-cover"
+                controls
+                preload="metadata"
+                playsInline
+                onTimeUpdate={onTimeUpdate}
+                onLoadedMetadata={onLoadedMetadata}
+              />
+            )}
             <div className="absolute left-2 top-2 rounded-full bg-milkyway/90 px-2 py-0.5 text-[10px] sm:text-xs font-body text-galaxy">
               Raw Video
             </div>
@@ -270,7 +280,6 @@ export default function ResultsView({
                 <p className="feature-summary-main">{formatFeatureValue(feature.mean, feature.unit)}</p>
                 <div className="feature-summary-meta">
                   <p>Peak: {formatFeatureValue(feature.peak, feature.unit)}</p>
-                  <p>Threshold: {formatFeatureValue(feature.threshold, feature.unit)}</p>
                 </div>
               </article>
             ))}

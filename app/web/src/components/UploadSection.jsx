@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ProcessingOverlay from './ProcessingOverlay'
+import {
+  getAcceptedVideoExtensions,
+  getSupportedVideoLabel,
+  getUnplayableVideoMessage,
+  isBrowserPlayableVideo,
+} from '../videoSupport'
 
-const ACCEPTED_TYPES = ['video/mp4', 'video/avi', 'video/quicktime', 'video/webm', 'video/x-msvideo']
-const ACCEPTED_EXT = '.mp4,.avi,.mov,.webm'
+const ACCEPTED_EXT = getAcceptedVideoExtensions()
 
 export default function UploadPanel({
   preview,
@@ -21,11 +26,11 @@ export default function UploadPanel({
 
   const validate = useCallback((file) => {
     if (!file) return false
-    if (ACCEPTED_TYPES.includes(file.type) || /\.(mp4|avi|mov|webm)$/i.test(file.name)) {
+    if (isBrowserPlayableVideo(file)) {
       setError('')
       return true
     }
-    setError('Unsupported format. Please upload MP4, AVI, MOV, or WEBM.')
+    setError(getUnplayableVideoMessage())
     return false
   }, [])
 
@@ -143,7 +148,7 @@ export default function UploadPanel({
               <p className="font-display font-semibold text-galaxy text-sm">Drop your video here</p>
               <p className="text-xs text-universe/70 mt-0.5">or click to browse</p>
             </div>
-            <p className="text-xs text-universe/50 font-body">Supported formats: MP4, AVI, MOV, WEBM</p>
+            <p className="text-xs text-universe/50 font-body">Supported formats: {getSupportedVideoLabel()}</p>
           </div>
         )}
 

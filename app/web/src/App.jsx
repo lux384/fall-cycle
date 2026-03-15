@@ -5,6 +5,7 @@ import Navbar from './components/Navbar'
 import ResultsView from './components/ResultsView'
 import UploadPanel from './components/UploadSection'
 import { DEFAULT_STAGES, getStageByTime, makeDummyInstabilitySeries, STAGE_CONFIG } from './stageConfig'
+import { getUnplayableVideoMessage, isBrowserPlayableVideo } from './videoSupport'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000'
 const POLL_INTERVAL_MS = 1000
@@ -131,6 +132,7 @@ export default function App() {
   const [aboutOpen, setAboutOpen] = useState(false)
   const [file, setFile] = useState(null)
   const [videoSrc, setVideoSrc] = useState(null)
+  const [videoPlaybackError, setVideoPlaybackError] = useState('')
   const [stages, setStages] = useState(DEFAULT_STAGES)
   const [instabilitySeries, setInstabilitySeries] = useState(makeDummyInstabilitySeries(11))
   const [chartSeries, setChartSeries] = useState([])
@@ -158,6 +160,7 @@ export default function App() {
     if (!selectedFile) {
       setFile(null)
       setVideoSrc(null)
+      setVideoPlaybackError('')
       setCurrentTime(0)
       setStages(DEFAULT_STAGES)
       setInstabilitySeries(makeDummyInstabilitySeries(11))
@@ -169,6 +172,7 @@ export default function App() {
     }
     setFile(selectedFile)
     setVideoSrc(URL.createObjectURL(selectedFile))
+    setVideoPlaybackError(isBrowserPlayableVideo(selectedFile) ? '' : getUnplayableVideoMessage())
     setCurrentTime(0)
     setApiError('')
     if (mode === 'results') setMode('upload')
@@ -241,6 +245,7 @@ export default function App() {
     setFile(null)
     if (videoSrc) URL.revokeObjectURL(videoSrc)
     setVideoSrc(null)
+    setVideoPlaybackError('')
     setCurrentTime(0)
     setStages(DEFAULT_STAGES)
     setInstabilitySeries(makeDummyInstabilitySeries(11))
@@ -281,6 +286,7 @@ export default function App() {
               </div>
               <ResultsView
                 videoSrc={videoSrc}
+                videoPlaybackError={videoPlaybackError}
                 poseSeries={poseSeries}
                 stages={stages}
                 instabilitySeries={instabilitySeries}
