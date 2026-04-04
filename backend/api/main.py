@@ -1,20 +1,19 @@
 from __future__ import annotations
 
-import shutil
 import time
-import uuid
 from pathlib import Path
 
-from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Query, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+from backend.api.contracts import error_response, success_response
+from backend.api.executor import build_degraded_metadata, execute_inference_job
+from backend.api.job_service import cleanup_expired_jobs, create_upload_job, get_job
+from backend.api.storage import validate_upload_suffix
 from backend.pipeline.inference import StageModel
-from backend.pipeline.runner import run_inference
-from backend.pipeline.schemas import JobState, RUNS
-
-APP_ROOT = Path(__file__).resolve().parents[2]
-UPLOAD_DIR = APP_ROOT / "backend" / "tmp" / "uploads"
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+from backend.pipeline.postprocess import filter_api_payload
 
 app = FastAPI(title="Fall-Cycle API", version="1.0.0")
 app.add_middleware(
@@ -28,114 +27,118 @@ app.add_middleware(
 STAGE_MODEL = StageModel()
 
 
+def _degraded_metadata(payload: dict | None = None) -> dict[str, object]:
+    return build_degraded_metadata(STAGE_MODEL, payload)
+
+
+def _cleanup_expired_jobs() -> None:
+    cleanup_expired_jobs()
+
+
+@app.exception_handler(HTTPException)
+async def http_exception_handler(_request, exc: HTTPException) -> JSONResponse:
+    detail = exc.detail if isinstance(exc.detail, dict) else {}
+    code = str(detail.get("code", "http_error"))
+    message = str(detail.get("message", detail or "Request failed."))
+    return JSONResponse(status_code=exc.status_code, content=error_response(code=code, message=message))
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_exception_handler(_request, _exc: RequestValidationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content=error_response(code="validation_error", message="Request validation failed."),
+    )
+
+
 def _process_video_job(run_id: str, video_path: Path) -> None:
-    job = RUNS[run_id]
-    processing_start = time.perf_counter()
-    queue_wait_ms = 0.0
-    if "upload_started_at" in job.meta:
-        queue_wait_ms = (processing_start - float(job.meta["upload_started_at"])) * 1000.0
-    try:
-        payload = run_inference(video_path, STAGE_MODEL, progress_cb=lambda p: _set_progress(run_id, p))
-        debug = payload.setdefault("debug", {})
-        api_timing = {
-            "upload_copy_ms": float(job.meta.get("upload_copy_ms", 0.0)),
-            "background_processing_ms": (time.perf_counter() - processing_start) * 1000.0,
-            "time_to_processing_start_ms": queue_wait_ms,
-            "video_size_bytes": int(job.meta.get("video_size_bytes", 0)),
-            "filename": str(job.meta.get("filename", video_path.name)),
-        }
-        if "upload_started_at" in job.meta:
-            api_timing["total_from_upload_start_ms"] = (time.perf_counter() - float(job.meta["upload_started_at"])) * 1000.0
-        debug["api_timing"] = api_timing
-        print(
-            "[API TIMING] "
-            f"run_id={run_id} "
-            f"upload_copy_ms={api_timing['upload_copy_ms']:.2f} "
-            f"queue_wait_ms={api_timing['time_to_processing_start_ms']:.2f} "
-            f"processing_ms={api_timing['background_processing_ms']:.2f} "
-            f"video_size_bytes={api_timing['video_size_bytes']}"
-        )
-        job.result = payload
-        job.status = "success"
-        job.progress = 1.0
-    except Exception as exc:  # noqa: BLE001
-        job.status = "error"
-        job.message = str(exc)
-
-
-def _set_progress(run_id: str, progress: float) -> None:
-    job = RUNS.get(run_id)
-    if not job or job.status != "processing":
-        return
-    job.progress = float(max(0.0, min(1.0, progress)))
+    execute_inference_job(
+        run_id,
+        video_path=video_path,
+        stage_model=STAGE_MODEL,
+        degraded_metadata_builder=build_degraded_metadata,
+    )
 
 
 @app.get("/health")
 def health() -> dict:
-    return {"status": "ok", "model_ready": STAGE_MODEL.ready}
+    _cleanup_expired_jobs()
+    degraded_meta = _degraded_metadata()
+    return {
+        "status": "degraded" if degraded_meta["degraded"] else "ok",
+        **degraded_meta,
+    }
 
 
 @app.post("/api/v1/upload")
 async def upload_video(background_tasks: BackgroundTasks, video: UploadFile = File(...)) -> dict:
+    _cleanup_expired_jobs()
     if not video.filename:
-        raise HTTPException(status_code=400, detail="Missing filename.")
+        raise HTTPException(status_code=400, detail={"code": "missing_filename", "message": "Missing filename."})
 
-    suffix = Path(video.filename).suffix.lower()
-    if suffix not in {".mp4", ".avi", ".mov", ".webm"}:
-        return {"status": "error", "message": "Unsupported video format."}
+    try:
+        suffix = validate_upload_suffix(video.filename)
+    except ValueError:
+        raise HTTPException(
+            status_code=415,
+            detail={
+                "code": "unsupported_media_type",
+                "message": "Unsupported video format. Accepted formats: .mp4, .webm.",
+            },
+        )
 
     upload_started_at = time.perf_counter()
-    run_id = uuid.uuid4().hex
-    target_path = UPLOAD_DIR / f"{run_id}{suffix}"
-
-    copy_start = time.perf_counter()
-    with target_path.open("wb") as f:
-        shutil.copyfileobj(video.file, f)
-    upload_copy_ms = (time.perf_counter() - copy_start) * 1000.0
-    video_size_bytes = target_path.stat().st_size if target_path.exists() else 0
-
-    RUNS[run_id] = JobState(
-        run_id=run_id,
-        status="processing",
-        progress=0.05,
-        meta={
-            "upload_started_at": upload_started_at,
-            "upload_copy_ms": upload_copy_ms,
-            "video_size_bytes": video_size_bytes,
-            "filename": video.filename,
-        },
-    )
-    background_tasks.add_task(_process_video_job, run_id, target_path)
+    job, stored_upload = create_upload_job(video=video, suffix=suffix, upload_started_at=upload_started_at)
+    background_tasks.add_task(_process_video_job, job.run_id, Path(job.stored_path))
     print(
         "[UPLOAD TIMING] "
-        f"run_id={run_id} "
+        f"run_id={job.run_id} "
         f"filename={video.filename} "
-        f"size_bytes={video_size_bytes} "
-        f"upload_copy_ms={upload_copy_ms:.2f}"
+        f"size_bytes={stored_upload.size_bytes} "
+        f"upload_copy_ms={stored_upload.copy_ms:.2f}"
     )
 
-    return {"status": "success", "run_id": run_id}
+    return success_response(
+        status="success",
+        data={
+            "run_id": job.run_id,
+            "accepted_format": suffix,
+        },
+    )
 
 
 @app.get("/api/v1/inference/{run_id}")
-def get_inference(run_id: str) -> dict:
-    job = RUNS.get(run_id)
+def get_inference(run_id: str, include_debug: bool = Query(False)) -> dict:
+    job = get_job(run_id)
     if not job:
-        return {"status": "error", "message": "Unknown run_id."}
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "unknown_run_id", "message": "Unknown run_id."},
+        )
 
-    if job.status == "processing":
-        return {
-            "status": "processing",
-            "run_id": run_id,
-            "progress": job.progress,
-        }
+    if job.status in {"queued", "processing"}:
+        return success_response(
+            status="processing",
+            data={
+                "run_id": run_id,
+                "progress": job.progress,
+            },
+        )
 
     if job.status == "error":
-        return {
-            "status": "error",
-            "run_id": run_id,
-            "message": job.message or "Model inference failed",
-        }
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "code": job.error_code or "inference_failed",
+                "message": job.error_message or "Model inference failed.",
+            },
+        )
 
-    payload = job.result or {}
-    return {"status": "success", "run_id": run_id, **payload}
+    payload = filter_api_payload(job.result or {}, include_debug=include_debug)
+    return success_response(
+        status="success",
+        data={
+            "run_id": run_id,
+            "result": payload,
+        },
+    )

@@ -13,27 +13,29 @@ def main() -> int:
     sw_model = MODEL_DIR / "bilstm_sw_model.keras"
     sw_class_map = MODEL_DIR / "bilstm_sw_class_map.json"
     sw_infer_cfg = MODEL_DIR / "bilstm_sw_inference_config.json"
+    manifest = MODEL_DIR / "manifest.json"
 
     print(f"Repo root: {ROOT}")
     print(f"Sliding scaler exists: {sw_scaler.exists()} ({sw_scaler})")
     print(f"Sliding model exists: {sw_model.exists()} ({sw_model})")
     print(f"Sliding class map exists: {sw_class_map.exists()} ({sw_class_map})")
     print(f"Sliding infer config exists: {sw_infer_cfg.exists()} ({sw_infer_cfg})")
+    print(f"Manifest exists: {manifest.exists()} ({manifest})")
     print(f"Legacy scaler exists: {legacy_scaler.exists()} ({legacy_scaler})")
     print(f"Legacy model exists: {legacy_model.exists()} ({legacy_model})")
 
-    has_sliding = all([sw_scaler.exists(), sw_model.exists(), sw_class_map.exists(), sw_infer_cfg.exists()])
+    has_sliding = all([sw_scaler.exists(), sw_model.exists(), sw_class_map.exists(), sw_infer_cfg.exists(), manifest.exists()])
     has_legacy = legacy_scaler.exists() and legacy_model.exists()
 
     if has_sliding:
-        print("OK: Sliding BiLSTM artifacts present.")
+        print("OK: Sliding BiLSTM artifacts and manifest are present.")
         return 0
 
     if has_legacy:
-        print("OK: Legacy model artifacts present.")
+        print("WARNING: Only legacy artifacts are present. The backend can detect them, but the healthy manifest-validated path is unavailable.")
         return 0
 
-    print("ERROR: Missing model artifacts (both sliding and legacy sets unavailable).")
+    print("ERROR: Missing required model artifacts. The healthy sliding-window path is unavailable, and no complete legacy fallback set was found.")
     return 1
 
 

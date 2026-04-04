@@ -1,0 +1,34 @@
+{
+  "manifest_version": "1.0",
+  "model_family": "fallsight-bilstm-sw",
+  "artifact_version": "2026-04-phase1",
+  "feature_schema": {
+    "schema_version": "features.v1",
+    "feature_order": [
+      "theta_deg",
+      "whr",
+      "vc",
+      "mean_G",
+      "sigma2G"
+    ],
+    "preprocessing": {
+      "visibility_threshold": 0.5,
+      "interpolation": "linear_both",
+      "smoothing_window": 5,
+      "sigma2g_window": 30
+    },
+    "definitions": {
+      "theta_deg": "degrees(arctan2(abs(shoulder_center_x-hip_center_x), abs(shoulder_center_y-hip_center_y)+1e-8))",
+      "whr": "full_body_width_over_height",
+      "vc": "centroid_displacement_magnitude",
+      "mean_G": "mean_motion_gradient_over_selected_joints",
+      "sigma2G": "rolling_variance_of_mean_G_window_30"
+    }
+  },
+  "model_artifacts": {
+    "model_path": "training/model/bilstm_sw_model.keras",
+    "scaler_path": "training/model/bilstm_sw_scaler.pkl",
+    "class_map_path": "training/model/bilstm_sw_class_map.json",
+    "inference_config_path": "training/model/bilstm_sw_inference_config.json"
+  }
+}

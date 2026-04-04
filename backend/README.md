@@ -1,36 +1,51 @@
-# Backend Setup
+# Backend
 
-## 1. Install dependencies
+## Install
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Python used in this workspace is `3.13.x`. The pinned versions in `requirements.txt` were adjusted for this.
+## Setup checks
 
-## 2. Ensure model artifacts exist
-
-Expected files:
-
-- `training/model/lstm_bilstm_scaler.pkl`
-- `training/model/lstm_bilstm_model.keras`
-
-If `.keras` is missing, the API still runs in fallback mode and returns heuristic stage timelines.
-
-You can validate artifact presence quickly:
+Validate the expected model files quickly:
 
 ```bash
 python -m backend.check_setup
 ```
 
-## 3. Run the API
+The preferred healthy runtime path expects the sliding-window artifacts and manifest:
+
+- `training/model/bilstm_sw_model.keras`
+- `training/model/bilstm_sw_scaler.pkl`
+- `training/model/bilstm_sw_class_map.json`
+- `training/model/bilstm_sw_inference_config.json`
+- `training/model/manifest.json`
+
+If those files are missing or incompatible, the API exposes degraded status in `/health` and inference result metadata.
+
+## Run the API
 
 ```bash
 uvicorn backend.api.main:app --reload
 ```
 
-## 4. Test endpoints
+Current routes:
 
-- `POST /api/v1/upload` (multipart field: `video`)
+- `POST /api/v1/upload`
 - `GET /api/v1/inference/{run_id}`
 - `GET /health`
+
+Current behavior notes:
+
+- accepted uploads: `.mp4`, `.webm`
+- job metadata is stored locally in SQLite at `backend/tmp/jobs.sqlite3`
+- upload files are stored under `backend/tmp/uploads/`
+- successful inference responses are compact by default
+- extra debug fields are available with `?include_debug=1`
+
+## Run backend tests
+
+```bash
+python -m pytest backend/tests -q
+```

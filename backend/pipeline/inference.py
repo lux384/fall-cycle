@@ -9,19 +9,25 @@ from typing import Tuple
 import numpy as np
 import pandas as pd
 
-STAGES = ["Normal", "Pre-Fall", "Fall", "Post-Fall"]
-FEATURE_COLS = ["theta_deg", "whr", "vc", "mean_G", "sigma2G"]
+from .config import (
+    CLASS_MAP_PATH as CONFIG_CLASS_MAP_PATH,
+    DEFAULT_CLASSES,
+    DEFAULT_EMA_ALPHA,
+    DEFAULT_MASK_VALUE,
+    DEFAULT_MODEL_PATH as CONFIG_DEFAULT_MODEL_PATH,
+    DEFAULT_SCALER_PATH as CONFIG_DEFAULT_SCALER_PATH,
+    DEFAULT_STRIDE,
+    DEFAULT_WINDOW_SIZE,
+    INFER_CONFIG_PATH as CONFIG_INFER_CONFIG_PATH,
+    MANIFEST_PATH,
+    MODEL_PATH as CONFIG_MODEL_PATH,
+    SCALER_PATH as CONFIG_SCALER_PATH,
+)
+from .feature_engineering import FEATURE_SCHEMA_VERSION, get_feature_columns, get_feature_schema
 
-# Backward-compatible defaults
-DEFAULT_MODEL_PATH = Path("training/model/lstm_bilstm_model.keras")
-DEFAULT_SCALER_PATH = Path("training/model/lstm_bilstm_scaler.pkl")
-DEFAULT_CLASS_MAP_PATH = Path("training/model/bilstm_sw_class_map.json")
-DEFAULT_INFER_CONFIG_PATH = Path("training/model/bilstm_sw_inference_config.json")
+STAGES = DEFAULT_CLASSES.copy()
+FEATURE_COLS = get_feature_columns()
 
-DEFAULT_WINDOW_SIZE = 30
-DEFAULT_STRIDE = 5
-DEFAULT_MASK_VALUE = 0.0
-DEFAULT_EMA_ALPHA = 0.25
 FEATURE_ALIASES = {
     "theta": "theta_deg",
     "WHR": "whr",
@@ -40,63 +46,144 @@ class StageModel:
         self.stride = DEFAULT_STRIDE
         self.mask_value = DEFAULT_MASK_VALUE
         self.ema_alpha = DEFAULT_EMA_ALPHA
+        self.feature_schema_version = FEATURE_SCHEMA_VERSION
+        self.degraded_reasons: list[str] = []
         self.last_predict_diagnostics: dict[str, float | int | str | bool] = {}
         self._load()
 
     def _resolve_paths(self) -> Tuple[Path, Path, Path, Path]:
-        # Prefer new sliding artifacts if present
-        model_sw = Path("training/model/bilstm_sw_model.keras")
-        scaler_sw = Path("training/model/bilstm_sw_scaler.pkl")
-        if model_sw.exists() and scaler_sw.exists():
+        if CONFIG_MODEL_PATH.exists() and CONFIG_SCALER_PATH.exists():
             return (
-                model_sw,
-                scaler_sw,
-                DEFAULT_CLASS_MAP_PATH,
-                DEFAULT_INFER_CONFIG_PATH,
+                CONFIG_MODEL_PATH,
+                CONFIG_SCALER_PATH,
+                CONFIG_CLASS_MAP_PATH,
+                CONFIG_INFER_CONFIG_PATH,
             )
 
-        # Fallback to existing legacy names
         return (
-            DEFAULT_MODEL_PATH,
-            DEFAULT_SCALER_PATH,
-            DEFAULT_CLASS_MAP_PATH,
-            DEFAULT_INFER_CONFIG_PATH,
+            CONFIG_DEFAULT_MODEL_PATH,
+            CONFIG_DEFAULT_SCALER_PATH,
+            CONFIG_CLASS_MAP_PATH,
+            CONFIG_INFER_CONFIG_PATH,
         )
+
+    def _add_degraded_reason(self, reason: str) -> None:
+        if reason not in self.degraded_reasons:
+            self.degraded_reasons.append(reason)
+
+    def _load_manifest(self) -> dict | None:
+        if not MANIFEST_PATH.exists():
+            self._add_degraded_reason(
+                f"missing_manifest:{MANIFEST_PATH}"
+            )
+            return None
+
+        try:
+            with MANIFEST_PATH.open("r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception as exc:  # noqa: BLE001
+            self._add_degraded_reason(f"invalid_manifest:{exc}")
+            return None
+
+    def _validate_manifest(self, manifest: dict, *, model_path: Path, scaler_path: Path, infer_cfg: dict) -> None:
+        expected_schema = get_feature_schema()
+        manifest_schema = manifest.get("feature_schema", {})
+        artifact_paths = manifest.get("model_artifacts", {})
+
+        if manifest_schema.get("schema_version") != expected_schema["schema_version"]:
+            self._add_degraded_reason(
+                f"feature_schema_version_mismatch:expected={expected_schema['schema_version']}:actual={manifest_schema.get('schema_version')}"
+            )
+
+        if list(manifest_schema.get("feature_order", [])) != expected_schema["feature_columns"]:
+            self._add_degraded_reason(
+                f"feature_order_mismatch:expected={expected_schema['feature_columns']}:actual={manifest_schema.get('feature_order')}"
+            )
+
+        manifest_preprocessing = manifest_schema.get("preprocessing", {})
+        expected_preprocessing = expected_schema["preprocessing"]
+        for key in ("visibility_threshold", "smoothing_window", "sigma2g_window"):
+            if manifest_preprocessing.get(key) != expected_preprocessing[key]:
+                self._add_degraded_reason(
+                    f"feature_preprocessing_mismatch:{key}:expected={expected_preprocessing[key]}:actual={manifest_preprocessing.get(key)}"
+                )
+
+        if artifact_paths.get("model_path") and Path(artifact_paths["model_path"]).name != model_path.name:
+            self._add_degraded_reason(
+                f"model_manifest_mismatch:expected={artifact_paths.get('model_path')}:actual={model_path.name}"
+            )
+        if artifact_paths.get("scaler_path") and Path(artifact_paths["scaler_path"]).name != scaler_path.name:
+            self._add_degraded_reason(
+                f"scaler_manifest_mismatch:expected={artifact_paths.get('scaler_path')}:actual={scaler_path.name}"
+            )
+
+        raw_cols = list(infer_cfg.get("features", self.feature_cols))
+        normalized_cols = [FEATURE_ALIASES.get(col, col) for col in raw_cols]
+        if normalized_cols != expected_schema["feature_columns"]:
+            self._add_degraded_reason(
+                f"inference_config_feature_mismatch:expected={expected_schema['feature_columns']}:actual={normalized_cols}"
+            )
 
     def _load(self) -> None:
         model_path, scaler_path, class_map_path, infer_cfg_path = self._resolve_paths()
+        is_sliding_artifact_set = model_path == CONFIG_MODEL_PATH and scaler_path == CONFIG_SCALER_PATH
+        infer_cfg: dict = {}
+
+        if not is_sliding_artifact_set:
+            self._add_degraded_reason(
+                f"legacy_artifacts_not_supported:{model_path.name}"
+            )
 
         if scaler_path.exists():
             with scaler_path.open("rb") as f:
                 self.scaler = pickle.load(f)
+        else:
+            self._add_degraded_reason(f"missing_scaler:{scaler_path}")
 
         if infer_cfg_path.exists():
             with infer_cfg_path.open("r", encoding="utf-8") as f:
-                cfg = json.load(f)
-            self.window_size = int(cfg.get("window_size", self.window_size))
-            self.stride = int(cfg.get("step_size", cfg.get("stride", self.stride)))
-            self.mask_value = float(cfg.get("mask_value", self.mask_value))
-            raw_cols = list(cfg.get("features", self.feature_cols))
+                infer_cfg = json.load(f)
+            self.window_size = int(infer_cfg.get("window_size", self.window_size))
+            self.stride = int(infer_cfg.get("step_size", infer_cfg.get("stride", self.stride)))
+            self.mask_value = float(infer_cfg.get("mask_value", self.mask_value))
+            raw_cols = list(infer_cfg.get("features", self.feature_cols))
             self.feature_cols = [FEATURE_ALIASES.get(col, col) for col in raw_cols]
-            smoothing = cfg.get("smoothing", {})
+            smoothing = infer_cfg.get("smoothing", {})
             self.ema_alpha = float(smoothing.get("alpha", self.ema_alpha))
+        else:
+            self._add_degraded_reason(f"missing_inference_config:{infer_cfg_path}")
 
         if class_map_path.exists():
             with class_map_path.open("r", encoding="utf-8") as f:
                 cmap = json.load(f)
             self.class_order = list(cmap.get("class_order", self.class_order))
+        else:
+            self._add_degraded_reason(f"missing_class_map:{class_map_path}")
+
+        if is_sliding_artifact_set and infer_cfg:
+            manifest = self._load_manifest()
+            if manifest is not None:
+                self._validate_manifest(
+                    manifest,
+                    model_path=model_path,
+                    scaler_path=scaler_path,
+                    infer_cfg=infer_cfg,
+                )
 
         if model_path.exists():
             try:
                 import tensorflow as tf  # pylint: disable=import-outside-toplevel
-            except Exception:
+            except Exception as exc:
+                self._add_degraded_reason(f"tensorflow_unavailable:{exc}")
                 self.model = None
                 return
             self.model = tf.keras.models.load_model(model_path)
+        else:
+            self._add_degraded_reason(f"missing_model:{model_path}")
 
     @property
     def ready(self) -> bool:
-        return self.model is not None and self.scaler is not None
+        return self.model is not None and self.scaler is not None and not self.degraded_reasons
 
     def _to_feature_array(self, features_df: pd.DataFrame) -> np.ndarray:
         return features_df[self.feature_cols].to_numpy(dtype=np.float32)
@@ -171,6 +258,7 @@ class StageModel:
             self.last_predict_diagnostics = {
                 "ready": bool(self.ready),
                 "used_uniform_fallback": True,
+                "degraded_reasons": ",".join(self.degraded_reasons),
                 "n_frames": n,
                 "n_windows": 0,
                 "total_ms": (time.perf_counter() - predict_start) * 1000.0,

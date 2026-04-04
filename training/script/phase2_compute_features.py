@@ -22,104 +22,24 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import List
+import sys
 
-import numpy as np
 import pandas as pd
 from tqdm import tqdm
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from backend.pipeline.feature_engineering import extract_features_from_pose_dataframe, validate_pose_dataframe_schema
 
 
 CATEGORIES = ["Normal", "Pre-Fall", "Fall", "Post-Fall"]
 
-VIS_THRESH = 0.5
-SMOOTH_WINDOW = 5
-SIGMA2G_WINDOW = 30
 
-MEAN_G_JOINTS = [11, 12, 15, 16, 23, 24]  # shoulders, wrists, hips
-
-
-def all_coord_cols() -> List[str]:
-    cols = []
-    for i in range(33):
-        cols += [f"L{i:02d}_x", f"L{i:02d}_y", f"L{i:02d}_z"]
-    return cols
-
-
-def ensure_schema(df: pd.DataFrame) -> None:
-    req = {"Frame_ID", "label"}
-    for i in range(33):
-        req |= {f"L{i:02d}_x", f"L{i:02d}_y", f"L{i:02d}_z", f"L{i:02d}_vis"}
-    missing = req - set(df.columns)
-    if missing:
-        raise ValueError(f"Missing columns: {sorted(missing)}")
-
-
-def mask_low_vis(df: pd.DataFrame, thresh: float) -> pd.DataFrame:
-    df = df.copy()
-    for i in range(33):
-        vis = pd.to_numeric(df[f"L{i:02d}_vis"], errors="coerce")
-        low = vis < thresh
-        for c in (f"L{i:02d}_x", f"L{i:02d}_y", f"L{i:02d}_z"):
-            df.loc[low, c] = np.nan
-    return df
-
-
-def interpolate(df: pd.DataFrame) -> pd.DataFrame:
-    df = df.sort_values("Frame_ID").reset_index(drop=True).copy()
-    cols = all_coord_cols()
-    df[cols] = df[cols].interpolate(method="linear", axis=0, limit_direction="both")
-    return df
-
-
-def smooth(df: pd.DataFrame, window: int) -> pd.DataFrame:
-    df = df.copy()
-    cols = all_coord_cols()
-    df[cols] = df[cols].rolling(window=window, center=True, min_periods=1).mean()
-    return df
-
-
-def compute_theta(df: pd.DataFrame) -> pd.Series:
-    sx = (df["L11_x"] + df["L12_x"]) / 2.0
-    sy = (df["L11_y"] + df["L12_y"]) / 2.0
-    hx = (df["L23_x"] + df["L24_x"]) / 2.0
-    hy = (df["L23_y"] + df["L24_y"]) / 2.0
-    dx = sx - hx
-    dy = sy - hy
-    return np.degrees(np.arctan2(np.abs(dx), np.abs(dy)))
-
-
-def compute_whr(df: pd.DataFrame) -> pd.Series:
-    x_cols = [f"L{i:02d}_x" for i in range(33)]
-    y_cols = [f"L{i:02d}_y" for i in range(33)]
-    width = df[x_cols].max(axis=1) - df[x_cols].min(axis=1)
-    height = df[y_cols].max(axis=1) - df[y_cols].min(axis=1)
-    return width / height.replace(0, np.nan)
-
-
-def compute_vc(df: pd.DataFrame) -> pd.Series:
-    x_cols = [f"L{i:02d}_x" for i in range(33)]
-    y_cols = [f"L{i:02d}_y" for i in range(33)]
-    cx = df[x_cols].mean(axis=1)
-    cy = df[y_cols].mean(axis=1)
-    v = np.sqrt(cx.diff() ** 2 + cy.diff() ** 2)
-    v.iloc[0] = 0.0
-    return v
-
-
-def compute_mean_G(df: pd.DataFrame) -> pd.Series:
-    grads = []
-    for j in MEAN_G_JOINTS:
-        x = df[f"L{j:02d}_x"]
-        y = df[f"L{j:02d}_y"]
-        g = np.sqrt(x.diff() ** 2 + y.diff() ** 2)
-        grads.append(g)
-    G = pd.concat(grads, axis=1).mean(axis=1)
-    G.iloc[0] = 0.0
-    return G
-
-
-def compute_sigma2G(mean_G: pd.Series, window: int) -> pd.Series:
-    return mean_G.rolling(window=window, min_periods=1).var()
+def extract_training_features_from_pose_df(pose_df: pd.DataFrame, *, fps: float = 30.0) -> pd.DataFrame:
+    validate_pose_dataframe_schema(pose_df)
+    return extract_features_from_pose_dataframe(pose_df, fps=fps)
 
 
 def process_folder(in_dir: Path, out_dir: Path, label: str, overwrite: bool) -> None:
@@ -140,23 +60,18 @@ def process_folder(in_dir: Path, out_dir: Path, label: str, overwrite: bool) -> 
 
         try:
             df = pd.read_csv(f)
-            ensure_schema(df)
-            df["label"] = label  # folder label wins
+            df = df.rename(columns={"Frame_ID": "frame_id"})
+            features_df = extract_training_features_from_pose_df(df, fps=30.0)
 
-            df = mask_low_vis(df, VIS_THRESH)
-            df = interpolate(df)
-            df = smooth(df, SMOOTH_WINDOW)
-
-            mean_G = compute_mean_G(df)
             out = pd.DataFrame(
                 {
-                    "Frame_ID": df["Frame_ID"].astype(int),
+                    "Frame_ID": features_df["frame_id"].astype(int),
                     "label": label,
-                    "theta": compute_theta(df),
-                    "WHR": compute_whr(df),
-                    "vc": compute_vc(df),
-                    "mean_G": mean_G,
-                    "sigma2G": compute_sigma2G(mean_G, SIGMA2G_WINDOW),
+                    "theta": features_df["theta_deg"],
+                    "WHR": features_df["whr"],
+                    "vc": features_df["vc"],
+                    "mean_G": features_df["mean_G"],
+                    "sigma2G": features_df["sigma2G"],
                 }
             )
             out.to_csv(out_csv, index=False)

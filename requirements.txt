@@ -1,11 +1,11 @@
-Run this on one pose CSV you already generated (or create one first):
-
-python -c "from pathlib import Path; from backend.pipeline.features import extract_features_from_pose_csv; p=Path('data/processed/train/poses/normal/<your_clip>.csv'); print(extract_features_from_pose_csv(p).head())"
-
-If it prints a dataframe head with columns like theta_deg, whr, Gt, sigmaG2_w10, you’re golden.
-
-
-How to Run Backend
-pip install fastapi uvicorn python-multipart
-uvicorn backend.api.main:app --reload
-http://127.0.0.1:8000/docs
+fastapi
+httpx
+mediapipe
+numpy
+opencv-python
+pandas
+pytest
+python-multipart
+scikit-learn
+tensorflow
+uvicorn

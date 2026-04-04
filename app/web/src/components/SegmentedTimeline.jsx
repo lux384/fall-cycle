@@ -5,7 +5,7 @@ function SegmentedTimeline({ stages, onSeek, activeStageKey, compact = false, is
   return (
     <div className="relative">
       <div className="flex gap-1">
-        {stages.map((stage, index) => {
+        {stages.map((stage) => {
           const stageDuration = Math.max(0.01, stage.end - stage.start)
           const isActive = activeStageKey === stage.key
           const config = STAGE_CONFIG[stage.key]

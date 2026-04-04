@@ -30,8 +30,15 @@ function sleep(ms) {
 }
 
 function parseApiError(payload, fallbackMessage) {
+  if (typeof payload?.error?.message === 'string' && payload.error.message.trim()) return payload.error.message
   if (typeof payload?.message === 'string' && payload.message.trim()) return payload.message
   return fallbackMessage
+}
+
+function getApiData(payload) {
+  return payload && typeof payload === 'object' && payload.data && typeof payload.data === 'object'
+    ? payload.data
+    : null
 }
 
 function toFiniteNumber(value) {
@@ -84,11 +91,11 @@ function normalizeInstabilitySeries(instabilitySeries) {
 
 function normalizeChartSeries(timeIndex, features) {
   if (!Array.isArray(timeIndex) || !features) return []
-  const theta = Array.isArray(features.trunk_deflection) ? features.trunk_deflection : Array.isArray(features.theta_deg) ? features.theta_deg : []
+  const theta = Array.isArray(features.theta_deg) ? features.theta_deg : []
   const whr = Array.isArray(features.whr) ? features.whr : []
-  const vc = Array.isArray(features.vc) ? features.vc : Array.isArray(features.centroid_velocity) ? features.centroid_velocity : []
-  const meanG = Array.isArray(features.gradient_magnitude) ? features.gradient_magnitude : Array.isArray(features.mean_G) ? features.mean_G : []
-  const sigma2G = Array.isArray(features.gradient_variance) ? features.gradient_variance : Array.isArray(features.sigma2G) ? features.sigma2G : []
+  const vc = Array.isArray(features.vc) ? features.vc : []
+  const meanG = Array.isArray(features.mean_G) ? features.mean_G : []
+  const sigma2G = Array.isArray(features.sigma2G) ? features.sigma2G : []
 
   const lengths = [timeIndex.length, theta.length, whr.length, vc.length, meanG.length, sigma2G.length]
   if (lengths.some((n) => n <= 0)) return []
@@ -202,7 +209,8 @@ export default function App() {
       const uploadMs = performance.now() - uploadStart
       const uploadPayload = await uploadResponse.json().catch(() => ({}))
       if (!uploadResponse.ok || uploadPayload?.status === 'error') throw new Error(parseApiError(uploadPayload, 'Upload failed.'))
-      const runId = uploadPayload?.run_id
+      const uploadData = getApiData(uploadPayload)
+      const runId = uploadData?.run_id
       if (!runId) throw new Error('Upload succeeded but no run_id was returned.')
 
       const startedAt = Date.now()
@@ -215,11 +223,12 @@ export default function App() {
         const inferenceResponse = await fetch(`${API_BASE_URL}/api/v1/inference/${encodeURIComponent(runId)}`)
         const payload = await inferenceResponse.json().catch(() => ({}))
         if (!inferenceResponse.ok) throw new Error(parseApiError(payload, 'Failed to fetch inference result.'))
-        if (payload?.status === 'error') throw new Error(parseApiError(payload, 'Model inference failed.'))
+        const inferenceData = getApiData(payload)
         if (payload?.status === 'success') {
-          inferencePayload = payload
+          inferencePayload = inferenceData?.result || null
           break
         }
+        if (payload?.status !== 'processing') throw new Error(parseApiError(payload, 'Model inference failed.'))
         await sleep(POLL_INTERVAL_MS)
       }
       if (!inferencePayload) throw new Error('Inference timed out. Please try again.')
@@ -250,6 +259,7 @@ export default function App() {
         pollCount,
         backendDiagnostics: inferencePayload?.debug?.diagnostics || null,
         apiTiming: inferencePayload?.debug?.api_timing || null,
+        resultMeta: inferencePayload?.meta || null,
       })
     } catch (error) {
       setApiError(error instanceof Error ? error.message : 'Unable to process video.')

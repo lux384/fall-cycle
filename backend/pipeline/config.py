@@ -12,6 +12,10 @@ CLASS_MAP_PATH = MODEL_DIR / "bilstm_sw_class_map.json"
 INFER_CONFIG_PATH = MODEL_DIR / "bilstm_sw_inference_config.json"
 MANIFEST_PATH = MODEL_DIR / "manifest.json"
 
+# Legacy artifact names retained only for explicit degraded/unavailable detection.
+DEFAULT_MODEL_PATH = MODEL_DIR / "lstm_bilstm_model.keras"
+DEFAULT_SCALER_PATH = MODEL_DIR / "lstm_bilstm_scaler.pkl"
+
 # Safe defaults (used if JSON config is missing fields)
 DEFAULT_CLASSES = ["Normal", "Pre-Fall", "Fall", "Post-Fall"]
 DEFAULT_WINDOW_SIZE = 30
@@ -34,5 +38,6 @@ def missing_artifacts() -> list[str]:
         SCALER_PATH,
         CLASS_MAP_PATH,
         INFER_CONFIG_PATH,
+        MANIFEST_PATH,
     ]
     return [str(p) for p in required if not p.exists()]

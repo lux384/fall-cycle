@@ -56,8 +56,10 @@ export default function ResultsView({
   const lastPublishRef = useRef(-1)
   const [chartsPhase, setChartsPhase] = useState('all')
   const [isVideoPlaying, setIsVideoPlaying] = useState(false)
-  const [showCharts, setShowCharts] = useState(false)
+  const chartRenderToken = useMemo(() => ({ chartSeries, stages }), [chartSeries, stages])
+  const [visibleChartToken, setVisibleChartToken] = useState(null)
   const deferredChartTime = useDeferredValue(currentTime)
+  const showCharts = visibleChartToken === chartRenderToken
 
   const currentStage = useMemo(() => getStageByTime(stages, currentTime), [stages, currentTime])
   const instability = useMemo(() => getInstabilityAtTime(instabilitySeries, currentTime), [instabilitySeries, currentTime])
@@ -87,12 +89,11 @@ export default function ResultsView({
   }, [chartSeries])
 
   useEffect(() => {
-    setShowCharts(false)
     const timer = setTimeout(() => {
-      startTransition(() => setShowCharts(true))
+      startTransition(() => setVisibleChartToken(chartRenderToken))
     }, 180)
     return () => clearTimeout(timer)
-  }, [chartSeries, stages])
+  }, [chartRenderToken])
 
   useEffect(() => {
     const video = videoRef.current

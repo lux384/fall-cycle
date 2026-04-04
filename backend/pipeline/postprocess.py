@@ -18,6 +18,17 @@ KEY_TO_LABEL = {
 }
 
 ORDERED_LABELS = ["Normal", "Pre-Fall", "Fall", "Post-Fall"]
+DEFAULT_FEATURE_KEYS = ["theta_deg", "whr", "vc", "mean_G", "sigma2G"]
+DEFAULT_UNIT_KEYS = {
+    "theta_deg": "deg",
+    "whr": "ratio",
+    "vc": "normalized",
+    "mean_G": "normalized",
+    "sigma2G": "normalized",
+    "instability": "0-1",
+}
+DEFAULT_DEBUG_KEYS = {"pose_landmarks"}
+OPTIONAL_DEBUG_KEYS = {"stage_probs", "used_peak_fallback", "diagnostics", "api_timing", "instability_components"}
 
 # Minimum duration constraints (seconds)
 MIN_STAGE_SECONDS = {
@@ -231,9 +242,6 @@ def build_api_payload(
             for t, v in zip(times.tolist(), instability.to_numpy(dtype=float).tolist())
         ],
         "features": {
-            "gradient_magnitude": features_df["mean_G"].astype(float).tolist(),
-            "gradient_variance": features_df["sigma2G"].astype(float).tolist(),
-            "trunk_deflection": features_df["theta_deg"].astype(float).tolist(),
             "theta_deg": features_df["theta_deg"].astype(float).tolist(),
             "whr": features_df["whr"].astype(float).tolist(),
             "vc": features_df["vc"].astype(float).tolist(),
@@ -241,17 +249,7 @@ def build_api_payload(
             "sigma2G": features_df["sigma2G"].astype(float).tolist(),
         },
         "time_index": times.astype(float).tolist(),
-        "units": {
-            "gradient_magnitude": "normalized",
-            "gradient_variance": "normalized",
-            "trunk_deflection": "deg",
-            "theta_deg": "deg",
-            "whr": "ratio",
-            "vc": "normalized",
-            "mean_G": "normalized",
-            "sigma2G": "normalized",
-            "instability": "0-1",
-        },
+        "units": DEFAULT_UNIT_KEYS.copy(),
     }
 
     # Optional debug channel (safe additive field)
@@ -296,3 +294,45 @@ def build_api_payload(
             payload["debug"]["pose_landmarks"] = pose_series
 
     return payload
+
+
+def filter_api_payload(payload: dict, *, include_debug: bool = False) -> dict:
+    filtered = {
+        "stage": payload.get("stage"),
+        "instability": payload.get("instability"),
+        "timeline": payload.get("timeline", []),
+        "instability_series": payload.get("instability_series", []),
+        "features": {},
+        "time_index": payload.get("time_index", []),
+        "units": {},
+        "meta": payload.get("meta", {}),
+    }
+
+    raw_features = payload.get("features", {})
+    if isinstance(raw_features, dict):
+        filtered["features"] = {
+            key: raw_features.get(key, [])
+            for key in DEFAULT_FEATURE_KEYS
+            if key in raw_features
+        }
+
+    raw_units = payload.get("units", {})
+    if isinstance(raw_units, dict):
+        filtered["units"] = {
+            key: raw_units.get(key, DEFAULT_UNIT_KEYS[key])
+            for key in DEFAULT_FEATURE_KEYS
+            if key in filtered["features"]
+        }
+        filtered["units"]["instability"] = raw_units.get("instability", DEFAULT_UNIT_KEYS["instability"])
+
+    raw_debug = payload.get("debug", {})
+    if isinstance(raw_debug, dict):
+        debug_payload = {key: raw_debug[key] for key in DEFAULT_DEBUG_KEYS if key in raw_debug}
+        if include_debug:
+            for key in OPTIONAL_DEBUG_KEYS:
+                if key in raw_debug:
+                    debug_payload[key] = raw_debug[key]
+        if debug_payload:
+            filtered["debug"] = debug_payload
+
+    return filtered
