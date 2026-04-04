@@ -3,7 +3,12 @@ import FallClassificationCards from './components/ClassificationCards'
 import Navbar from './components/Navbar'
 import UploadPanel from './components/UploadSection'
 import { DEFAULT_STAGES, getStageByTime, makeDummyInstabilitySeries, STAGE_CONFIG } from './stageConfig'
-import { getUnplayableVideoMessage, isBrowserPlayableVideo } from './videoSupport'
+import {
+  buildVideoDiagnosticPayload,
+  getPreviewFailureMessage,
+  getUnplayableVideoMessage,
+  isBrowserPlayableVideo,
+} from './videoSupport'
 
 const AboutPanel = lazy(() => import('./components/AboutPanel'))
 const ResultsView = lazy(() => import('./components/ResultsView'))
@@ -164,6 +169,23 @@ export default function App() {
     }
   }, [videoSrc])
 
+  const handleVideoPreviewEvent = useCallback((surface, eventType, videoElement) => {
+    const diagnostic = buildVideoDiagnosticPayload({
+      file,
+      previewUrl: videoSrc,
+      surface,
+      videoElement,
+    })
+
+    if (eventType === 'error') {
+      console.error('[VIDEO PREVIEW]', { eventType, ...diagnostic })
+      setVideoPlaybackError(getPreviewFailureMessage(diagnostic.error?.message || ''))
+      return
+    }
+
+    console.info('[VIDEO PREVIEW]', { eventType, ...diagnostic })
+  }, [file, videoSrc])
+
   const handleFileSelected = (selectedFile) => {
     activeProcessIdRef.current += 1
     if (videoSrc) URL.revokeObjectURL(videoSrc)
@@ -180,9 +202,18 @@ export default function App() {
       if (mode !== 'upload') setMode('upload')
       return
     }
+    const nextVideoSrc = URL.createObjectURL(selectedFile)
+    const browserPlayable = isBrowserPlayableVideo(selectedFile)
+    console.info('[VIDEO PREVIEW]', {
+      eventType: 'selected',
+      fileName: selectedFile.name,
+      mimeType: selectedFile.type || '(empty)',
+      previewUrl: nextVideoSrc,
+      browserPlayable,
+    })
     setFile(selectedFile)
-    setVideoSrc(URL.createObjectURL(selectedFile))
-    setVideoPlaybackError(isBrowserPlayableVideo(selectedFile) ? '' : getUnplayableVideoMessage())
+    setVideoSrc(nextVideoSrc)
+    setVideoPlaybackError(browserPlayable ? '' : getUnplayableVideoMessage())
     setCurrentTime(0)
     setApiError('')
     if (mode === 'results') setMode('upload')
@@ -305,6 +336,8 @@ export default function App() {
               <div className="lg:col-span-3">
                 <UploadPanel
                   preview={preview}
+                  videoPlaybackError={videoPlaybackError}
+                  onVideoPreviewEvent={handleVideoPreviewEvent}
                   onFileSelected={handleFileSelected}
                   onProcess={handleProcess}
                   isProcessing={mode === 'processing'}
@@ -329,7 +362,9 @@ export default function App() {
               >
                 <ResultsView
                   videoSrc={videoSrc}
+                  videoFile={file}
                   videoPlaybackError={videoPlaybackError}
+                  onVideoPreviewEvent={handleVideoPreviewEvent}
                   poseSeries={poseSeries}
                   stages={stages}
                   instabilitySeries={instabilitySeries}

@@ -4,6 +4,12 @@ const PLAYABLE_VIDEO_TYPES = [
 ]
 
 const PLAYABLE_VIDEO_EXTENSIONS = ['mp4', 'webm']
+const MEDIA_ERROR_MESSAGES = {
+  1: 'Video loading was aborted before playback completed.',
+  2: 'A network error interrupted video loading.',
+  3: 'The browser could not decode this video for preview playback.',
+  4: 'This video container or codec is not supported for browser preview.',
+}
 
 function getVideoElement() {
   if (typeof document === 'undefined') return null
@@ -25,6 +31,37 @@ export function getSupportedVideoLabel() {
 
 export function getUnplayableVideoMessage() {
   return `This app currently supports browser-playable videos only: ${getSupportedVideoLabel()}. Convert other files before uploading.`
+}
+
+export function getPreviewFailureMessage(mediaErrorMessage = '') {
+  const suffix = mediaErrorMessage ? ` Details: ${mediaErrorMessage}` : ''
+  return `Browser preview failed for this file, but analysis can still continue if processing succeeds.${suffix}`
+}
+
+export function describeVideoElementError(mediaError) {
+  if (!mediaError) return null
+  const code = Number(mediaError.code) || 0
+  return {
+    code,
+    message: MEDIA_ERROR_MESSAGES[code] || 'The browser reported an unknown video preview error.',
+  }
+}
+
+export function buildVideoDiagnosticPayload({ file, previewUrl, surface, videoElement }) {
+  const error = describeVideoElementError(videoElement?.error)
+  return {
+    surface,
+    fileName: file?.name || null,
+    mimeType: file?.type || '(empty)',
+    previewUrl: previewUrl || null,
+    currentSrc: videoElement?.currentSrc || previewUrl || null,
+    readyState: typeof videoElement?.readyState === 'number' ? videoElement.readyState : null,
+    networkState: typeof videoElement?.networkState === 'number' ? videoElement.networkState : null,
+    duration: Number.isFinite(videoElement?.duration) ? videoElement.duration : null,
+    videoWidth: Number.isFinite(videoElement?.videoWidth) ? videoElement.videoWidth : null,
+    videoHeight: Number.isFinite(videoElement?.videoHeight) ? videoElement.videoHeight : null,
+    error,
+  }
 }
 
 export function isBrowserPlayableVideo(file) {

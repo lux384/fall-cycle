@@ -11,6 +11,8 @@ const ACCEPTED_EXT = getAcceptedVideoExtensions()
 
 export default function UploadPanel({
   preview,
+  videoPlaybackError = '',
+  onVideoPreviewEvent,
   onFileSelected,
   onProcess,
   isProcessing = false,
@@ -23,6 +25,7 @@ export default function UploadPanel({
   const [acceptedFlash, setAcceptedFlash] = useState(false)
 
   const hasPreview = Boolean(preview?.file && preview?.src)
+  const showPreviewFallback = hasPreview && Boolean(videoPlaybackError)
 
   const validate = useCallback((file) => {
     if (!file) return false
@@ -92,30 +95,55 @@ export default function UploadPanel({
 
         {hasPreview && isProcessing ? (
           <div className="absolute inset-0 z-0 pointer-events-none bg-galaxy/20 ui-pop-in">
-            <video
-              key={preview.src}
-              src={preview.src}
-              className="w-full h-full object-cover"
-              controls={false}
-              autoPlay
-              loop
-              muted
-              playsInline
-              preload="metadata"
-            />
+            {showPreviewFallback ? (
+              <div className="w-full h-full flex items-center justify-center px-5 text-center bg-slate-500/70">
+                <div>
+                  <p className="font-display font-semibold text-white text-sm">Preview unavailable</p>
+                  <p className="text-xs font-body text-white/85 mt-2">{videoPlaybackError}</p>
+                </div>
+              </div>
+            ) : (
+              <video
+                key={preview.src}
+                src={preview.src}
+                className="w-full h-full object-cover"
+                controls={false}
+                autoPlay
+                loop
+                muted
+                playsInline
+                preload="metadata"
+                onLoadedMetadata={(event) => onVideoPreviewEvent?.('upload-processing', 'loadedmetadata', event.currentTarget)}
+                onCanPlay={(event) => onVideoPreviewEvent?.('upload-processing', 'canplay', event.currentTarget)}
+                onError={(event) => onVideoPreviewEvent?.('upload-processing', 'error', event.currentTarget)}
+              />
+            )}
           </div>
         ) : hasPreview ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-3 ui-pop-in">
             <div className="h-[1in] sm:h-[3in] min-h-[8rem] max-h-full flex items-center justify-center">
-              <video
-                key={preview.src}
-                src={preview.src}
-                className="w-full h-full object-contain rounded-lg border border-venus/60 bg-sky/20"
-                controls={false}
-                muted
-                playsInline
-                preload="metadata"
-              />
+              {showPreviewFallback ? (
+                <div className="w-full h-full rounded-lg border border-venus/60 bg-slate-500/80 flex items-center justify-center px-4 text-center">
+                  <div>
+                    <p className="font-display font-semibold text-white text-sm">Preview unavailable</p>
+                    <p className="text-xs font-body text-white/85 mt-2">{videoPlaybackError}</p>
+                    <p className="text-[11px] font-body text-white/70 mt-2">Processing can still continue with this file.</p>
+                  </div>
+                </div>
+              ) : (
+                <video
+                  key={preview.src}
+                  src={preview.src}
+                  className="w-full h-full object-contain rounded-lg border border-venus/60 bg-sky/20"
+                  controls={false}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  onLoadedMetadata={(event) => onVideoPreviewEvent?.('upload', 'loadedmetadata', event.currentTarget)}
+                  onCanPlay={(event) => onVideoPreviewEvent?.('upload', 'canplay', event.currentTarget)}
+                  onError={(event) => onVideoPreviewEvent?.('upload', 'error', event.currentTarget)}
+                />
+              )}
             </div>
             <div className="flex items-center gap-2 bg-sky rounded-full px-3 py-1">
               <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 text-planetary flex-shrink-0">

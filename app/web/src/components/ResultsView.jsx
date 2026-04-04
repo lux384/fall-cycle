@@ -41,7 +41,9 @@ function DeferredPanelPlaceholder({ title, body }) {
 
 export default function ResultsView({
   videoSrc,
+  videoFile,
   videoPlaybackError,
+  onVideoPreviewEvent,
   poseSeries,
   stages,
   instabilitySeries,
@@ -219,11 +221,19 @@ export default function ResultsView({
                 controls
                 preload="metadata"
                 playsInline
+                onLoadedMetadata={(event) => onVideoPreviewEvent?.('results', 'loadedmetadata', event.currentTarget)}
+                onCanPlay={(event) => onVideoPreviewEvent?.('results', 'canplay', event.currentTarget)}
+                onError={(event) => onVideoPreviewEvent?.('results', 'error', event.currentTarget)}
               />
             )}
             <div className="absolute left-2 top-2 rounded-full bg-milkyway/90 px-2 py-0.5 text-[10px] sm:text-xs font-body text-galaxy">
               Raw Video
             </div>
+            {videoFile && (
+              <div className="absolute right-2 top-2 max-w-[65%] truncate rounded-full bg-milkyway/90 px-2 py-0.5 text-[10px] sm:text-xs font-body text-galaxy">
+                {videoFile.name}
+              </div>
+            )}
           </div>
 
           <div>
