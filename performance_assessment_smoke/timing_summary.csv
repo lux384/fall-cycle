@@ -1,0 +1,7 @@
+metric,mean_value,unit
+pose_extraction,5978.122524997161,ms
+feature_computation,25.17027498834068,ms
+bilstm_inference,809.0320499977679,ms
+post_processing,106.92227500112494,ms
+end_to_end_latency,6927.891300001647,ms
+effective_processing_rate,13.357772314530918,frames/sec
