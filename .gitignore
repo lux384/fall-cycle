@@ -30,6 +30,9 @@ blurred-clips-test/
 skeleton-clips/
 full-cctv/frames_30fps/
 validation/results/
+full-cctv/
+sample-clips/
+skeleton-clips/
 
 # OS / editor junk
 .DS_Store
